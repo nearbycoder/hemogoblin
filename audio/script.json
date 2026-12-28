@@ -1,0 +1,780 @@
+[
+ {
+  "id": "music_main",
+  "kind": "music",
+  "provider": "ace-step",
+  "prompt": "Goofy spooky cartoon horror instrumental, bouncy tuba and pizzicato strings, theremin melody, bone xylophone, honky-tonk organ, sneaky bassline, comedic haunted house, 112 bpm, playful, loopable",
+  "duration": 64,
+  "loop": true,
+  "seed": 13
+ },
+ {
+  "id": "music_fever",
+  "kind": "music",
+  "provider": "ace-step",
+  "prompt": "Frantic cartoon horror polka instrumental, distorted surf guitar, pounding drums, screaming organ, slap bass, manic chase scene, 170 bpm, high energy, loopable",
+  "duration": 32,
+  "loop": true,
+  "seed": 13
+ },
+ {
+  "id": "music_marrow",
+  "kind": "music",
+  "provider": "ace-step",
+  "prompt": "Slow eerie comedic waltz instrumental, music box, bone marimba, choir oohs, creaky cello, dripping cave ambience, 84 bpm, mysterious, loopable",
+  "duration": 48,
+  "loop": true,
+  "seed": 13
+ },
+ {
+  "id": "music_ending",
+  "kind": "music",
+  "provider": "ace-step",
+  "prompt": "Grand absurd gospel organ finale instrumental, triumphant brass, theremin solo, choir, timpani, comedic epic celebration, 96 bpm",
+  "duration": 48,
+  "loop": false,
+  "seed": 13
+ },
+ {
+  "id": "sfx_squish1",
+  "kind": "sfx",
+  "provider": "moss",
+  "prompt": "single short wet cartoon squish, squeezing a slimy organ, close up, dry, no music",
+  "duration": 1,
+  "seed": 11
+ },
+ {
+  "id": "sfx_squish2",
+  "kind": "sfx",
+  "provider": "moss",
+  "prompt": "one quick juicy squelch, stepping on a wet sponge full of jelly, close up",
+  "duration": 1,
+  "seed": 11
+ },
+ {
+  "id": "sfx_squish3",
+  "kind": "sfx",
+  "provider": "moss",
+  "prompt": "one short slimy squeeze and pop, gooey flesh, cartoon",
+  "duration": 1,
+  "seed": 11
+ },
+ {
+  "id": "sfx_squish4",
+  "kind": "sfx",
+  "provider": "moss",
+  "prompt": "one short rubbery wet squeak and squelch, cartoon organ poke",
+  "duration": 1,
+  "seed": 11
+ },
+ {
+  "id": "sfx_splat1",
+  "kind": "sfx",
+  "provider": "moss",
+  "prompt": "heavy wet splat, a bucket of thick slime hitting a tiled wall",
+  "duration": 1.5,
+  "seed": 11
+ },
+ {
+  "id": "sfx_splat2",
+  "kind": "sfx",
+  "provider": "moss",
+  "prompt": "ripe tomato thrown hard against a wall, wet splat with drips",
+  "duration": 1.5,
+  "seed": 11
+ },
+ {
+  "id": "sfx_gush",
+  "kind": "sfx",
+  "provider": "moss",
+  "prompt": "high pressure liquid spraying and gushing from a burst pipe, thick and wet, short burst",
+  "duration": 2.5,
+  "seed": 11
+ },
+ {
+  "id": "sfx_drip",
+  "kind": "sfx",
+  "provider": "moss",
+  "prompt": "one thick drop of liquid falling into a puddle, echo in a cave",
+  "duration": 1,
+  "seed": 11
+ },
+ {
+  "id": "sfx_buy",
+  "kind": "sfx",
+  "provider": "moss",
+  "prompt": "old cash register ka-ching followed by a wet squelch, cartoon",
+  "duration": 1.5,
+  "seed": 11
+ },
+ {
+  "id": "sfx_upgrade",
+  "kind": "sfx",
+  "provider": "moss",
+  "prompt": "bone cracking and stretching then a magical slimy power up shimmer, cartoon",
+  "duration": 2,
+  "seed": 11
+ },
+ {
+  "id": "sfx_tap",
+  "kind": "sfx",
+  "provider": "moss",
+  "prompt": "tiny soft wet pop, bubble bursting in slime",
+  "duration": 0.5,
+  "seed": 11
+ },
+ {
+  "id": "sfx_deny",
+  "kind": "sfx",
+  "provider": "moss",
+  "prompt": "short rude cartoon raspberry fart noise, wet",
+  "duration": 1,
+  "seed": 11
+ },
+ {
+  "id": "sfx_clot",
+  "kind": "sfx",
+  "provider": "moss",
+  "prompt": "gooey magical shimmer, sparkling slime bubble appearing, cartoon",
+  "duration": 2,
+  "seed": 11
+ },
+ {
+  "id": "sfx_clotget",
+  "kind": "sfx",
+  "provider": "moss",
+  "prompt": "slurping up a thick chunky jelly quickly, then a bright coin chime",
+  "duration": 1.5,
+  "seed": 11
+ },
+ {
+  "id": "sfx_leechon",
+  "kind": "sfx",
+  "provider": "moss",
+  "prompt": "suction cup attaching with a wet slurping suck, slimy worm",
+  "duration": 1.5,
+  "seed": 11
+ },
+ {
+  "id": "sfx_leechpop",
+  "kind": "sfx",
+  "provider": "moss",
+  "prompt": "water balloon full of slime bursting, loud wet pop with splatter",
+  "duration": 1.5,
+  "seed": 11
+ },
+ {
+  "id": "sfx_zitgrow",
+  "kind": "sfx",
+  "provider": "moss",
+  "prompt": "skin stretching and creaking like a balloon being inflated slowly, gooey",
+  "duration": 2,
+  "seed": 11
+ },
+ {
+  "id": "sfx_zitpop",
+  "kind": "sfx",
+  "provider": "moss",
+  "prompt": "huge disgusting pimple popping, pressurised squirt of thick goo, splatter, cartoon",
+  "duration": 2,
+  "seed": 11
+ },
+ {
+  "id": "sfx_fever",
+  "kind": "sfx",
+  "provider": "moss",
+  "prompt": "cartoon alarm siren with a rising bubbling pressure and a big wet burst",
+  "duration": 3,
+  "seed": 11
+ },
+ {
+  "id": "sfx_burp",
+  "kind": "sfx",
+  "provider": "moss",
+  "prompt": "long disgusting wet monster burp, cartoon",
+  "duration": 2,
+  "seed": 11
+ },
+ {
+  "id": "sfx_explode",
+  "kind": "sfx",
+  "provider": "moss",
+  "prompt": "massive wet explosion of guts, meat and slime raining down, splatter, cartoon",
+  "duration": 4,
+  "seed": 11
+ },
+ {
+  "id": "sfx_drain",
+  "kind": "sfx",
+  "provider": "moss",
+  "prompt": "giant bathtub draining, thick gurgling liquid going down a plughole, loud slurp at the end",
+  "duration": 5,
+  "seed": 11
+ },
+ {
+  "id": "sfx_trophy",
+  "kind": "sfx",
+  "provider": "moss",
+  "prompt": "short triumphant toy trumpet fanfare with a wet fart at the end",
+  "duration": 2.5,
+  "seed": 11
+ },
+ {
+  "id": "sfx_milestone",
+  "kind": "sfx",
+  "provider": "moss",
+  "prompt": "big church bell hit with a thick liquid wave crashing after it",
+  "duration": 3.5,
+  "seed": 11
+ },
+ {
+  "id": "g_welcome",
+  "kind": "voice",
+  "provider": "qwen-tts",
+  "voice": "ryan",
+  "language": "en",
+  "prompt": "Welcome to the family business! That's Gary. Poke Gary. Gary is how we make money.",
+  "direction": "Raspy, gravelly little goblin salesman. Gleeful, sleazy, mischievous cartoon villain energy, cackling, fast and greedy, chewing on every word. Proud, introducing a terrible business.",
+  "seed": 7
+ },
+ {
+  "id": "g_buy",
+  "kind": "voice",
+  "provider": "qwen-tts",
+  "voice": "ryan",
+  "language": "en",
+  "prompt": "Ooh, a purchase! Look at you, job creator!",
+  "direction": "Raspy, gravelly little goblin salesman. Gleeful, sleazy, mischievous cartoon villain energy, cackling, fast and greedy, chewing on every word. Delighted.",
+  "seed": 7
+ },
+ {
+  "id": "g_broke",
+  "kind": "voice",
+  "provider": "qwen-tts",
+  "voice": "ryan",
+  "language": "en",
+  "prompt": "With what money? Bleed more, buy later.",
+  "direction": "Raspy, gravelly little goblin salesman. Gleeful, sleazy, mischievous cartoon villain energy, cackling, fast and greedy, chewing on every word. Scoffing.",
+  "seed": 7
+ },
+ {
+  "id": "g_fever",
+  "kind": "voice",
+  "provider": "qwen-tts",
+  "voice": "ryan",
+  "language": "en",
+  "prompt": "Arterial spray! Get the bucket! Get ALL the buckets!",
+  "direction": "Raspy, gravelly little goblin salesman. Gleeful, sleazy, mischievous cartoon villain energy, cackling, fast and greedy, chewing on every word. Shouting, ecstatic, manic.",
+  "seed": 7
+ },
+ {
+  "id": "g_clot",
+  "kind": "voice",
+  "provider": "qwen-tts",
+  "voice": "ryan",
+  "language": "en",
+  "prompt": "Golden clot! Grab it before it dries!",
+  "direction": "Raspy, gravelly little goblin salesman. Gleeful, sleazy, mischievous cartoon villain energy, cackling, fast and greedy, chewing on every word. Urgent, excited.",
+  "seed": 7
+ },
+ {
+  "id": "g_clotget",
+  "kind": "voice",
+  "provider": "qwen-tts",
+  "voice": "ryan",
+  "language": "en",
+  "prompt": "Ooh, chunky. That's the good stuff.",
+  "direction": "Raspy, gravelly little goblin salesman. Gleeful, sleazy, mischievous cartoon villain energy, cackling, fast and greedy, chewing on every word. Savouring, disgusting.",
+  "seed": 7
+ },
+ {
+  "id": "g_leech",
+  "kind": "voice",
+  "provider": "qwen-tts",
+  "voice": "ryan",
+  "language": "en",
+  "prompt": "Leeches! Don't pop them yet. Let them get fat.",
+  "direction": "Raspy, gravelly little goblin salesman. Gleeful, sleazy, mischievous cartoon villain energy, cackling, fast and greedy, chewing on every word. Conspiratorial whisper turning into a giggle.",
+  "seed": 7
+ },
+ {
+  "id": "g_leechpop",
+  "kind": "voice",
+  "provider": "qwen-tts",
+  "voice": "ryan",
+  "language": "en",
+  "prompt": "Pop! Right in my mouth. Delicious.",
+  "direction": "Raspy, gravelly little goblin salesman. Gleeful, sleazy, mischievous cartoon villain energy, cackling, fast and greedy, chewing on every word. Smug, lip-smacking.",
+  "seed": 7
+ },
+ {
+  "id": "g_zit",
+  "kind": "voice",
+  "provider": "qwen-tts",
+  "voice": "ryan",
+  "language": "en",
+  "prompt": "Boss. Boss! Gary's got a ripe one. Squeeze it!",
+  "direction": "Raspy, gravelly little goblin salesman. Gleeful, sleazy, mischievous cartoon villain energy, cackling, fast and greedy, chewing on every word. Giddy, whispering then shouting.",
+  "seed": 7
+ },
+ {
+  "id": "g_zitpop",
+  "kind": "voice",
+  "provider": "qwen-tts",
+  "voice": "ryan",
+  "language": "en",
+  "prompt": "Ha ha ha! It got in my eye! Do it again!",
+  "direction": "Raspy, gravelly little goblin salesman. Gleeful, sleazy, mischievous cartoon villain energy, cackling, fast and greedy, chewing on every word. Laughing hysterically.",
+  "seed": 7
+ },
+ {
+  "id": "g_ready",
+  "kind": "voice",
+  "provider": "qwen-tts",
+  "voice": "ryan",
+  "language": "en",
+  "prompt": "Psst. He's full. Let's pull the plug and see what happens.",
+  "direction": "Raspy, gravelly little goblin salesman. Gleeful, sleazy, mischievous cartoon villain energy, cackling, fast and greedy, chewing on every word. Sinister whisper.",
+  "seed": 7
+ },
+ {
+  "id": "g_drain",
+  "kind": "voice",
+  "provider": "qwen-tts",
+  "voice": "ryan",
+  "language": "en",
+  "prompt": "Drain him! Drain him like a bathtub!",
+  "direction": "Raspy, gravelly little goblin salesman. Gleeful, sleazy, mischievous cartoon villain energy, cackling, fast and greedy, chewing on every word. Triumphant yell.",
+  "seed": 7
+ },
+ {
+  "id": "g_reborn",
+  "kind": "voice",
+  "provider": "qwen-tts",
+  "voice": "ryan",
+  "language": "en",
+  "prompt": "New Gary! Same great screaming.",
+  "direction": "Raspy, gravelly little goblin salesman. Gleeful, sleazy, mischievous cartoon villain energy, cackling, fast and greedy, chewing on every word. Cheerful TV advert.",
+  "seed": 7
+ },
+ {
+  "id": "g_trophy",
+  "kind": "voice",
+  "provider": "qwen-tts",
+  "voice": "ryan",
+  "language": "en",
+  "prompt": "An achievement! I'd clap, but I sold my hands.",
+  "direction": "Raspy, gravelly little goblin salesman. Gleeful, sleazy, mischievous cartoon villain energy, cackling, fast and greedy, chewing on every word. Cheerful.",
+  "seed": 7
+ },
+ {
+  "id": "g_idle",
+  "kind": "voice",
+  "provider": "qwen-tts",
+  "voice": "ryan",
+  "language": "en",
+  "prompt": "Are you still there? Gary stopped crying. It's unsettling.",
+  "direction": "Raspy, gravelly little goblin salesman. Gleeful, sleazy, mischievous cartoon villain energy, cackling, fast and greedy, chewing on every word. Nervous.",
+  "seed": 7
+ },
+ {
+  "id": "g_back",
+  "kind": "voice",
+  "provider": "qwen-tts",
+  "voice": "ryan",
+  "language": "en",
+  "prompt": "You're back! We kept squeezing. He asked about you.",
+  "direction": "Raspy, gravelly little goblin salesman. Gleeful, sleazy, mischievous cartoon villain energy, cackling, fast and greedy, chewing on every word. Warm, creepy.",
+  "seed": 7
+ },
+ {
+  "id": "g_pool",
+  "kind": "voice",
+  "provider": "qwen-tts",
+  "voice": "ryan",
+  "language": "en",
+  "prompt": "That's a whole swimming pool! No running. Very slippery.",
+  "direction": "Raspy, gravelly little goblin salesman. Gleeful, sleazy, mischievous cartoon villain energy, cackling, fast and greedy, chewing on every word. Lifeguard voice.",
+  "seed": 7
+ },
+ {
+  "id": "g_ocean",
+  "kind": "voice",
+  "provider": "qwen-tts",
+  "voice": "ryan",
+  "language": "en",
+  "prompt": "We ran out of buckets. We're using the ocean.",
+  "direction": "Raspy, gravelly little goblin salesman. Gleeful, sleazy, mischievous cartoon villain energy, cackling, fast and greedy, chewing on every word. Matter of fact.",
+  "seed": 7
+ },
+ {
+  "id": "g_moon",
+  "kind": "voice",
+  "provider": "qwen-tts",
+  "voice": "ryan",
+  "language": "en",
+  "prompt": "We filled the moon. The astronauts are furious.",
+  "direction": "Raspy, gravelly little goblin salesman. Gleeful, sleazy, mischievous cartoon villain energy, cackling, fast and greedy, chewing on every word. Gossipy.",
+  "seed": 7
+ },
+ {
+  "id": "g_galaxy",
+  "kind": "voice",
+  "provider": "qwen-tts",
+  "voice": "ryan",
+  "language": "en",
+  "prompt": "That's a galaxy of blood. I'm so proud I could puke. I did puke.",
+  "direction": "Raspy, gravelly little goblin salesman. Gleeful, sleazy, mischievous cartoon villain energy, cackling, fast and greedy, chewing on every word. Emotional, then flat.",
+  "seed": 7
+ },
+ {
+  "id": "g_bank",
+  "kind": "voice",
+  "provider": "qwen-tts",
+  "voice": "ryan",
+  "language": "en",
+  "prompt": "The blood bank! No withdrawals. Ever.",
+  "direction": "Raspy, gravelly little goblin salesman. Gleeful, sleazy, mischievous cartoon villain energy, cackling, fast and greedy, chewing on every word. Slick banker.",
+  "seed": 7
+ },
+ {
+  "id": "g_clown",
+  "kind": "voice",
+  "provider": "qwen-tts",
+  "voice": "ryan",
+  "language": "en",
+  "prompt": "A clown hospital. The surgery is bad, but the balloons are excellent.",
+  "direction": "Raspy, gravelly little goblin salesman. Gleeful, sleazy, mischievous cartoon villain energy, cackling, fast and greedy, chewing on every word. Sales pitch.",
+  "seed": 7
+ },
+ {
+  "id": "g_nostril",
+  "kind": "voice",
+  "provider": "qwen-tts",
+  "voice": "ryan",
+  "language": "en",
+  "prompt": "An elder god's nostril. Do not, I repeat, do NOT tickle it.",
+  "direction": "Raspy, gravelly little goblin salesman. Gleeful, sleazy, mischievous cartoon villain energy, cackling, fast and greedy, chewing on every word. Deadly serious.",
+  "seed": 7
+ },
+ {
+  "id": "g_combo",
+  "kind": "voice",
+  "provider": "qwen-tts",
+  "voice": "ryan",
+  "language": "en",
+  "prompt": "Faster! Squish him like he owes us rent!",
+  "direction": "Raspy, gravelly little goblin salesman. Gleeful, sleazy, mischievous cartoon villain energy, cackling, fast and greedy, chewing on every word. Egging on, frantic.",
+  "seed": 7
+ },
+ {
+  "id": "g_ending",
+  "kind": "voice",
+  "provider": "qwen-tts",
+  "voice": "ryan",
+  "language": "en",
+  "prompt": "That's it. That's all the blood. The universe is full. So, do you want to do jam next?",
+  "direction": "Raspy, gravelly little goblin salesman. Gleeful, sleazy, mischievous cartoon villain energy, cackling, fast and greedy, chewing on every word. Awed and quiet, then casual.",
+  "seed": 7
+ },
+ {
+  "id": "g_ketchup",
+  "kind": "voice",
+  "provider": "qwen-tts",
+  "voice": "ryan",
+  "language": "en",
+  "prompt": "It was ketchup the whole time. Don't tell the health inspector.",
+  "direction": "Raspy, gravelly little goblin salesman. Gleeful, sleazy, mischievous cartoon villain energy, cackling, fast and greedy, chewing on every word. Hushed, guilty.",
+  "seed": 7
+ },
+ {
+  "id": "g_site",
+  "kind": "voice",
+  "provider": "qwen-tts",
+  "voice": "ryan",
+  "language": "en",
+  "prompt": "Step right up! Fresh blood! Barely used!",
+  "direction": "Raspy, gravelly little goblin salesman. Gleeful, sleazy, mischievous cartoon villain energy, cackling, fast and greedy, chewing on every word. Carnival barker.",
+  "seed": 7
+ },
+ {
+  "id": "g_pocket",
+  "kind": "voice",
+  "provider": "qwen-tts",
+  "voice": "ryan",
+  "language": "en",
+  "prompt": "Put me in your pocket! It's warm in there. And wet.",
+  "direction": "Raspy, gravelly little goblin salesman. Gleeful, sleazy, mischievous cartoon villain energy, cackling, fast and greedy, chewing on every word. Creepy, delighted.",
+  "seed": 7
+ },
+ {
+  "id": "r_welcome",
+  "kind": "voice",
+  "provider": "qwen-tts",
+  "voice": "aiden",
+  "language": "en",
+  "prompt": "Hi. I'm Gary. Please don't click me.",
+  "direction": "Nasal, whiny, anxious cartoon character, high pitched and wobbly, long-suffering and dramatic, comedic timing. Timid, already defeated.",
+  "seed": 5
+ },
+ {
+  "id": "r_ow1",
+  "kind": "voice",
+  "provider": "qwen-tts",
+  "voice": "aiden",
+  "language": "en",
+  "prompt": "Ow!",
+  "direction": "Nasal, whiny, anxious cartoon character, high pitched and wobbly, long-suffering and dramatic, comedic timing. Sharp, offended yelp.",
+  "seed": 5
+ },
+ {
+  "id": "r_ow2",
+  "kind": "voice",
+  "provider": "qwen-tts",
+  "voice": "aiden",
+  "language": "en",
+  "prompt": "Ow! Hey!",
+  "direction": "Nasal, whiny, anxious cartoon character, high pitched and wobbly, long-suffering and dramatic, comedic timing. Indignant yelp.",
+  "seed": 5
+ },
+ {
+  "id": "r_ow3",
+  "kind": "voice",
+  "provider": "qwen-tts",
+  "voice": "aiden",
+  "language": "en",
+  "prompt": "My ventricle!",
+  "direction": "Nasal, whiny, anxious cartoon character, high pitched and wobbly, long-suffering and dramatic, comedic timing. Pained yelp.",
+  "seed": 5
+ },
+ {
+  "id": "r_ow4",
+  "kind": "voice",
+  "provider": "qwen-tts",
+  "voice": "aiden",
+  "language": "en",
+  "prompt": "That's attached!",
+  "direction": "Nasal, whiny, anxious cartoon character, high pitched and wobbly, long-suffering and dramatic, comedic timing. Panicked.",
+  "seed": 5
+ },
+ {
+  "id": "r_ow5",
+  "kind": "voice",
+  "provider": "qwen-tts",
+  "voice": "aiden",
+  "language": "en",
+  "prompt": "Why are you like this?",
+  "direction": "Nasal, whiny, anxious cartoon character, high pitched and wobbly, long-suffering and dramatic, comedic timing. Exasperated.",
+  "seed": 5
+ },
+ {
+  "id": "r_ow6",
+  "kind": "voice",
+  "provider": "qwen-tts",
+  "voice": "aiden",
+  "language": "en",
+  "prompt": "I felt that in my aorta.",
+  "direction": "Nasal, whiny, anxious cartoon character, high pitched and wobbly, long-suffering and dramatic, comedic timing. Groaning.",
+  "seed": 5
+ },
+ {
+  "id": "r_ow7",
+  "kind": "voice",
+  "provider": "qwen-tts",
+  "voice": "aiden",
+  "language": "en",
+  "prompt": "Not the squishy bit!",
+  "direction": "Nasal, whiny, anxious cartoon character, high pitched and wobbly, long-suffering and dramatic, comedic timing. Pleading.",
+  "seed": 5
+ },
+ {
+  "id": "r_ow8",
+  "kind": "voice",
+  "provider": "qwen-tts",
+  "voice": "aiden",
+  "language": "en",
+  "prompt": "Ooh. Do that again. Wait, no.",
+  "direction": "Nasal, whiny, anxious cartoon character, high pitched and wobbly, long-suffering and dramatic, comedic timing. Confused pleasure, then alarm.",
+  "seed": 5
+ },
+ {
+  "id": "r_ow9",
+  "kind": "voice",
+  "provider": "qwen-tts",
+  "voice": "aiden",
+  "language": "en",
+  "prompt": "I have a family! They're kidneys!",
+  "direction": "Nasal, whiny, anxious cartoon character, high pitched and wobbly, long-suffering and dramatic, comedic timing. Begging, sobbing.",
+  "seed": 5
+ },
+ {
+  "id": "r_ow10",
+  "kind": "voice",
+  "provider": "qwen-tts",
+  "voice": "aiden",
+  "language": "en",
+  "prompt": "I'm telling my lungs.",
+  "direction": "Nasal, whiny, anxious cartoon character, high pitched and wobbly, long-suffering and dramatic, comedic timing. Petulant.",
+  "seed": 5
+ },
+ {
+  "id": "r_ow11",
+  "kind": "voice",
+  "provider": "qwen-tts",
+  "voice": "aiden",
+  "language": "en",
+  "prompt": "Is this even legal?",
+  "direction": "Nasal, whiny, anxious cartoon character, high pitched and wobbly, long-suffering and dramatic, comedic timing. Suspicious, worried.",
+  "seed": 5
+ },
+ {
+  "id": "r_ow12",
+  "kind": "voice",
+  "provider": "qwen-tts",
+  "voice": "aiden",
+  "language": "en",
+  "prompt": "I just had that put back in!",
+  "direction": "Nasal, whiny, anxious cartoon character, high pitched and wobbly, long-suffering and dramatic, comedic timing. Outraged.",
+  "seed": 5
+ },
+ {
+  "id": "r_crit1",
+  "kind": "voice",
+  "provider": "qwen-tts",
+  "voice": "aiden",
+  "language": "en",
+  "prompt": "Oh no, it's going everywhere!",
+  "direction": "Nasal, whiny, anxious cartoon character, high pitched and wobbly, long-suffering and dramatic, comedic timing. Horrified shout.",
+  "seed": 5
+ },
+ {
+  "id": "r_crit2",
+  "kind": "voice",
+  "provider": "qwen-tts",
+  "voice": "aiden",
+  "language": "en",
+  "prompt": "That was my good artery!",
+  "direction": "Nasal, whiny, anxious cartoon character, high pitched and wobbly, long-suffering and dramatic, comedic timing. Wailing.",
+  "seed": 5
+ },
+ {
+  "id": "r_fever",
+  "kind": "voice",
+  "provider": "qwen-tts",
+  "voice": "aiden",
+  "language": "en",
+  "prompt": "I'm gonna blow! I'm gonna blow!",
+  "direction": "Nasal, whiny, anxious cartoon character, high pitched and wobbly, long-suffering and dramatic, comedic timing. Rising panic, screaming.",
+  "seed": 5
+ },
+ {
+  "id": "r_zit",
+  "kind": "voice",
+  "provider": "qwen-tts",
+  "voice": "aiden",
+  "language": "en",
+  "prompt": "Don't look at it! It's hormonal!",
+  "direction": "Nasal, whiny, anxious cartoon character, high pitched and wobbly, long-suffering and dramatic, comedic timing. Mortified teenager.",
+  "seed": 5
+ },
+ {
+  "id": "r_zitpop",
+  "kind": "voice",
+  "provider": "qwen-tts",
+  "voice": "aiden",
+  "language": "en",
+  "prompt": "Aaah! Oh. That's actually way better.",
+  "direction": "Nasal, whiny, anxious cartoon character, high pitched and wobbly, long-suffering and dramatic, comedic timing. Scream, then calm relief.",
+  "seed": 5
+ },
+ {
+  "id": "r_leech",
+  "kind": "voice",
+  "provider": "qwen-tts",
+  "voice": "aiden",
+  "language": "en",
+  "prompt": "Something's hugging me. Why is it hugging me with teeth?",
+  "direction": "Nasal, whiny, anxious cartoon character, high pitched and wobbly, long-suffering and dramatic, comedic timing. Slowly dawning fear.",
+  "seed": 5
+ },
+ {
+  "id": "r_idle1",
+  "kind": "voice",
+  "provider": "qwen-tts",
+  "voice": "aiden",
+  "language": "en",
+  "prompt": "Finally. Peace. Quiet. Internal bleeding.",
+  "direction": "Nasal, whiny, anxious cartoon character, high pitched and wobbly, long-suffering and dramatic, comedic timing. Relaxed sigh.",
+  "seed": 5
+ },
+ {
+  "id": "r_idle2",
+  "kind": "voice",
+  "provider": "qwen-tts",
+  "voice": "aiden",
+  "language": "en",
+  "prompt": "Hello? I'm just going to clot for a bit.",
+  "direction": "Nasal, whiny, anxious cartoon character, high pitched and wobbly, long-suffering and dramatic, comedic timing. Sleepy.",
+  "seed": 5
+ },
+ {
+  "id": "r_drain",
+  "kind": "voice",
+  "provider": "qwen-tts",
+  "voice": "aiden",
+  "language": "en",
+  "prompt": "Tell my spleen, I loved her.",
+  "direction": "Nasal, whiny, anxious cartoon character, high pitched and wobbly, long-suffering and dramatic, comedic timing. Overacted dying whisper.",
+  "seed": 5
+ },
+ {
+  "id": "r_reborn",
+  "kind": "voice",
+  "provider": "qwen-tts",
+  "voice": "aiden",
+  "language": "en",
+  "prompt": "Wait. I'm alive? Oh no. I'm alive.",
+  "direction": "Nasal, whiny, anxious cartoon character, high pitched and wobbly, long-suffering and dramatic, comedic timing. Wonder turning into dread.",
+  "seed": 5
+ },
+ {
+  "id": "r_back",
+  "kind": "voice",
+  "provider": "qwen-tts",
+  "voice": "aiden",
+  "language": "en",
+  "prompt": "You left me with him. For hours.",
+  "direction": "Nasal, whiny, anxious cartoon character, high pitched and wobbly, long-suffering and dramatic, comedic timing. Hollow, traumatised.",
+  "seed": 5
+ },
+ {
+  "id": "r_eye",
+  "kind": "voice",
+  "provider": "qwen-tts",
+  "voice": "aiden",
+  "language": "en",
+  "prompt": "That's my eye! That's my actual eye!",
+  "direction": "Nasal, whiny, anxious cartoon character, high pitched and wobbly, long-suffering and dramatic, comedic timing. Shrieking.",
+  "seed": 5
+ },
+ {
+  "id": "r_combo",
+  "kind": "voice",
+  "provider": "qwen-tts",
+  "voice": "aiden",
+  "language": "en",
+  "prompt": "Two hundred beats a minute! I can taste colours!",
+  "direction": "Nasal, whiny, anxious cartoon character, high pitched and wobbly, long-suffering and dramatic, comedic timing. Manic, breathless.",
+  "seed": 5
+ },
+ {
+  "id": "r_ending",
+  "kind": "voice",
+  "provider": "qwen-tts",
+  "voice": "aiden",
+  "language": "en",
+  "prompt": "So. Do I get a day off?",
+  "direction": "Nasal, whiny, anxious cartoon character, high pitched and wobbly, long-suffering and dramatic, comedic timing. Small, hopeful.",
+  "seed": 5
+ }
+]

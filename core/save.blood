@@ -1,0 +1,101 @@
+/// Saves are a flat list of numbers with counted sections, so older saves keep loading as content grows.
+namespace hg
+
+const MAGIC: f64 = 1212501072.0
+const SCALARS: u64 = 16
+pub const SAVE_MAX: u64 = 600
+
+pub fn Game.save(g: Game, mut o: [f64]) -> u64 {
+    if o.len() < SAVE_MAX { return 0 }
+    let v: [f64; 16] = [
+        g.bank, g.run, g.life, g.iron, g.iron_all, g.clicks, g.crits, g.clots,
+        g.leeches, g.zits, g.fevers, g.drains, g.play, g.best, g.won, g.igor,
+    ]
+    let p: u64 = 0
+    o[p] = MAGIC
+    o[p + 1] = 1.0
+    o[p + 2] = SCALARS.to_f64()
+    p += 3
+    for i in 0..SCALARS { o[p + i] = v[i] }
+    p += SCALARS
+    o[p] = NB.to_f64()
+    for i in 0..NB { o[p + 1 + i] = g.own[i] }
+    p += NB + 1
+    o[p] = NU.to_f64()
+    for i in 0..NU { o[p + 1 + i] = g.ups[i].to_f64() }
+    p += NU + 1
+    o[p] = NA.to_f64()
+    for i in 0..NA { o[p + 1 + i] = g.trophy[i].to_f64() }
+    p += NA + 1
+    o[p] = NM.to_f64()
+    for i in 0..NM { o[p + 1 + i] = g.marrow[i].to_f64() }
+    p += NM + 1
+    o[p] = MAX_LEECH.to_f64()
+    for i in 0..MAX_LEECH { o[p + 1 + i] = g.belly[i] }
+    p + MAX_LEECH + 1
+}
+
+/// Copy one counted section into `out`. Returns the index after it, or 0 if it is malformed.
+fn section(s: [f64], at: u64, mut out: [f64]) -> u64 {
+    if at >= s.len() { return 0 }
+    let n = s[at]
+    if !(n >= 0.0) || n > 4096.0 || n != n.floor() { return 0 }
+    let k = n.to_u64()
+    if at + 1 + k > s.len() { return 0 }
+    for i in 0..k {
+        let x = s[at + 1 + i]
+        if !x.is_finite() { return 0 }
+        if i < out.len() { out[i] = x }
+    }
+    at + 1 + k
+}
+fn flag(x: f64) -> u8 { if x == 1.0 { 1 } else { 0 } }
+
+/// Rebuild a game from a save. `.None` if the numbers do not add up to a body.
+pub fn Game.load(s: [f64], seed: u32) -> Option<Game> {
+    if s.len() < 8 || s[0] != MAGIC || s[1] != 1.0 { return .None }
+    let g = Game.new(seed)
+    let v: [f64; 16] = [0.0; 16]
+    let own: [f64; 20] = [0.0; 20]
+    let ups: [f64; 222] = [0.0; 222]
+    let tro: [f64; 182] = [0.0; 182]
+    let mar: [f64; 24] = [0.0; 24]
+    let bel: [f64; 8] = [-1.0; 8]
+    let p = section(s, 2, mut v)
+    if p == 0 { return .None }
+    p = section(s, p, mut own)
+    if p == 0 { return .None }
+    p = section(s, p, mut ups)
+    if p == 0 { return .None }
+    p = section(s, p, mut tro)
+    if p == 0 { return .None }
+    p = section(s, p, mut mar)
+    if p == 0 { return .None }
+    p = section(s, p, mut bel)
+    if p == 0 { return .None }
+    for i in 0..SCALARS { if v[i] < 0.0 { return .None } }
+    g.bank = v[0]
+    g.run = v[1]
+    g.life = v[2]
+    g.iron = v[3]
+    g.iron_all = v[4]
+    g.clicks = v[5]
+    g.crits = v[6]
+    g.clots = v[7]
+    g.leeches = v[8]
+    g.zits = v[9]
+    g.fevers = v[10]
+    g.drains = v[11]
+    g.play = v[12]
+    g.best = v[13]
+    g.won = v[14]
+    g.igor = v[15]
+    for i in 0..NB { g.own[i] = own[i].max(0.0).min(5000.0).floor() }
+    for i in 0..NU { g.ups[i] = flag(ups[i]) }
+    for i in 0..NA { g.trophy[i] = flag(tro[i]) }
+    for i in 0..NM { g.marrow[i] = flag(mar[i]) }
+    for i in 0..MAX_LEECH { g.belly[i] = if bel[i] < 0.0 { -1.0 } else { bel[i] } }
+    while g.filled < 20 && g.life >= FILL[g.filled] { g.filled += 1 }
+    g.refresh()
+    .Some(g)
+}

@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hemogoblin, the disgusting clicker game</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Poke a living heart called Gary until the observable universe is full of blood. A free, gross, very silly clicker for your browser, Android and iPhone, written in Blood.">
+<meta name="theme-color" content="#1d0b12">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Hemogoblin">
+<meta property="og:description" content="Poke Gary. Fill the universe with blood. Free, gross and very silly.">
+<meta property="og:url" content="https://nearbycoder.github.io/hemogoblin/">
+<meta property="og:image" content="https://nearbycoder.github.io/hemogoblin/img/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://nearbycoder.github.io/hemogoblin/">
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="manifest" href="play/manifest.webmanifest">
+<link rel="preload" href="fonts/wetpaint.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body>
+<header class="hero" id="hero">
+  <div id="shaker"><canvas class="bg"></canvas><canvas class="cast"></canvas><canvas class="gore"></canvas></div>
+  <button id="gary" aria-label="Poke Gary"></button>
+  <div class="pitch">
+    <h1>Hemo&shy;goblin</h1>
+    <p>This is Gary. He’s a heart. Poke him until the entire universe is full of blood.</p>
+    <a class="play" href="play/">Play free</a>
+    <p class="sub" id="count">Go on. Poke him now. It’s allowed.</p>
+  </div>
+  <div id="bubble" hidden><p></p></div>
+</header>
+<main>
+  <section class="cast-band drip" style="--c:#ffd98a">
+    <h2>Meet the management</h2>
+    <div class="two">
+      <article><canvas id="p-gob" width="440" height="440" role="img" aria-label="The goblin, in a top hat"></canvas><h3>The Goblin</h3><p>Entrepreneur. Visionary. Banned from three hospitals and a petting zoo. He saw a beating heart in a bin and thought “subscription revenue”.</p><div class="lines" data-who="g"></div></article>
+      <article><canvas id="p-gary" width="440" height="440" role="img" aria-label="Gary the heart, looking worried"></canvas><h3>Gary</h3><p>Forty-six. Nervous. Bleeds under pressure, and also under no pressure. Would like everybody to stop. Nobody has ever stopped.</p><div class="lines" data-who="r"></div></article>
+    </div>
+  </section>
+  <section class="biz drip" style="--c:#c8102e">
+    <h2>Twenty terrible businesses</h2>
+    <p class="lead">You start with one leaky syringe. It gets less hygienic from there.</p>
+    <ul id="biz"></ul>
+  </section>
+  <section class="gross drip" style="--c:#62b3a6">
+    <h2>Things that will happen to him</h2>
+    <div class="four">
+      <article><div data-ic="zit"></div><h3>Zits</h3><p>They ripen. The longer you wait, the more they pay. Seven squeezes and it’s in your eyes.</p></article>
+      <article><div data-ic="leech"></div><h3>Leeches</h3><p>They latch on and drink your profits. Let them get fat, then pop them for more than they took.</p></article>
+      <article><div data-ic="clot"></div><h3>Golden clots</h3><p>They drift past. Grab one for a Blood Frenzy, a chunky lump, or once in a while, a raisin.</p></article>
+      <article><div data-ic="pulse"></div><h3>Arterial Spray</h3><p>Poke fast enough and his pulse tops out. Everything sprays. Bring a hat.</p></article>
+    </div>
+  </section>
+  <section class="max drip" style="--c:#1d0b12">
+    <h2>How much is Maximum Blood?</h2>
+    <p class="lead">About 7 × 10<sup>87</sup> drops: enough to fill the observable universe. You can actually get there, and the game actually ends. In our simulations, someone who drops in six times a day for twenty minutes gets there in about ten weeks.</p>
+    <div class="tubewrap"><div class="tube" aria-hidden="true"><i id="level"></i></div><ol id="fills"></ol></div>
+  </section>
+  <section class="get drip" style="--c:#ffc93c" id="install">
+    <h2>Put him in your pocket</h2>
+    <p class="lead">No app store, no account, no adverts. It installs from this page, saves on your device and works with no signal.</p>
+    <div class="three">
+      <article><h3>Android</h3><p>Tap the button. If your browser is shy, open its menu (⋮) and choose <b>Install app</b>.</p><button class="play small" id="inst">Install Hemogoblin</button></article>
+      <article><h3>iPhone and iPad</h3><ol><li><a href="play/">Open the game</a> in Safari.</li><li>Tap <b>Share</b>.</li><li>Tap <b>Add to Home Screen</b>.</li></ol></article>
+      <article><h3>Computer</h3><p>In Chrome or Edge, use the install icon at the end of the address bar. Or just <a href="play/">play in the tab</a>, next to your spreadsheet.</p></article>
+    </div>
+  </section>
+  <section class="code drip" style="--c:#fff3d6">
+    <h2>Yes, it’s written in Blood</h2>
+    <div class="split"><div><p>The rules, prices, prestige, saves and every flying droplet are <a href="https://blood-lang.org/">Blood</a>, a young systems language, compiled to one small WebAssembly file with no imports. JavaScript just holds the mop.</p><p>This is the real function that pops the zits.</p><p><a class="play small" href="https://github.com/nearbycoder/hemogoblin">Read the source</a></p></div>
+<pre><code id="src"></code></pre></div>
+  </section>
+</main>
+<footer>
+  <p><b>Please do not poke real hearts.</b></p>
+  <p><a href="play/">Play</a> <a href="https://github.com/nearbycoder/hemogoblin">GitHub</a> <a href="https://blood-lang.org/">Blood language</a></p>
+  <p>MIT licensed. A fan project, not affiliated with the Blood language team. No Garys were consulted.</p>
+</footer>
+<script type="module" src="js/site.js"></script>
+</body>
+</html>

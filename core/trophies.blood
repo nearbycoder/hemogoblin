@@ -1,0 +1,68 @@
+/// Trophies. Each one leaves a scab, and scabs are good for business.
+namespace hg
+
+pub const T_FILL: u64 = 100
+pub const T_CLICK: u64 = 120
+pub const T_RATE: u64 = 128
+pub const T_CRIT: u64 = 136
+pub const T_CLOT: u64 = 140
+pub const T_LEECH: u64 = 145
+pub const T_ZIT: u64 = 150
+pub const T_FEVER: u64 = 155
+pub const T_DRAIN: u64 = 159
+pub const T_UPS: u64 = 165
+/// Things only the host can see, such as poking Gary in the eye. The last one is Maximum Blood.
+pub const T_SECRET: u64 = 170
+
+const OWN_AT: [f64; 5] = [1.0, 50.0, 100.0, 200.0, 300.0]
+const CLICK_AT: [f64; 8] = [1.0, 100.0, 1e3, 5e3, 2e4, 5e4, 1e5, 2.5e5]
+const RATE_AT: [f64; 8] = [10.0, 1e4, 1e8, 1e14, 1e22, 1e34, 1e50, 1e70]
+const CRIT_AT: [f64; 4] = [1.0, 100.0, 1e3, 1e4]
+const CLOT_AT: [f64; 5] = [1.0, 7.0, 77.0, 300.0, 777.0]
+const LEECH_AT: [f64; 5] = [1.0, 10.0, 50.0, 200.0, 1e3]
+const ZIT_AT: [f64; 5] = [1.0, 10.0, 50.0, 200.0, 500.0]
+const FEVER_AT: [f64; 4] = [1.0, 25.0, 100.0, 500.0]
+const DRAIN_AT: [f64; 6] = [1.0, 3.0, 7.0, 13.0, 31.0, 66.0]
+const UPS_AT: [f64; 5] = [1.0, 25.0, 75.0, 150.0, 222.0]
+
+/// The value a trophy watches and what it must reach.
+pub fn Game.goal(g: Game, t: u64) -> (f64, f64) {
+    if t < T_FILL { return (g.own[t / 5], OWN_AT[t % 5]) }
+    if t < T_CLICK { return (g.life, FILL[t - T_FILL]) }
+    if t < T_RATE { return (g.clicks, CLICK_AT[t - T_CLICK]) }
+    if t < T_CRIT { return (g.best, RATE_AT[t - T_RATE]) }
+    if t < T_CLOT { return (g.crits, CRIT_AT[t - T_CRIT]) }
+    if t < T_LEECH { return (g.clots, CLOT_AT[t - T_CLOT]) }
+    if t < T_ZIT { return (g.leeches, LEECH_AT[t - T_LEECH]) }
+    if t < T_FEVER { return (g.zits, ZIT_AT[t - T_ZIT]) }
+    if t < T_DRAIN { return (g.fevers, FEVER_AT[t - T_FEVER]) }
+    if t < T_UPS { return (g.drains, DRAIN_AT[t - T_DRAIN]) }
+    if t < T_SECRET { return (g.count(0, NU), UPS_AT[t - T_UPS]) }
+    if t == NA - 1 { return (g.won, 1.0) }
+    (0.0, 1.0)
+}
+
+pub fn Game.award(mut g: Game, t: u64) -> bool {
+    if t >= NA || g.trophy[t] == 1 { return false }
+    g.trophy[t] = 1
+    g.dirty = true
+    g.tell(EV_TROPHY, t.to_f64(), 0.0)
+    true
+}
+
+/// Hand out trophies, announce filled containers, and notice the end of the universe.
+pub fn Game.judge(mut g: Game) {
+    if g.life >= MAX_BLOOD && g.won != 1.0 {
+        g.won = 1.0
+        g.tell(EV_WIN, g.play, 0.0)
+    }
+    for t in 0..NA {
+        if g.trophy[t] == 1 { continue }
+        let (have, need) = g.goal(t)
+        if have >= need { let _ = g.award(t) }
+    }
+    while g.filled < 20 && g.life >= FILL[g.filled] {
+        g.tell(EV_FILL, g.filled.to_f64(), 0.0)
+        g.filled += 1
+    }
+}

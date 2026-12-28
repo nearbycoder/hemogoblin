@@ -1,0 +1,114 @@
+/// Every number in the shop. Names and jokes live in `web/js/content.js`; prices live here.
+namespace hg
+
+/// Things that make blood.
+pub const NB: u64 = 20
+/// Upgrades per building.
+pub const TIERS: u64 = 8
+pub const NU: u64 = 222
+pub const NA: u64 = 182
+pub const NM: u64 = 24
+
+/// First upgrade id of each family.
+pub const U_CLICK: u64 = 160
+pub const U_CRIT: u64 = 172
+pub const U_CLOT: u64 = 176
+pub const U_LEECH: u64 = 182
+pub const U_ZIT: u64 = 185
+pub const U_PULSE: u64 = 188
+pub const U_TYPE: u64 = 192
+
+/// The observable universe, in drops of 0.05 mL. This is Maximum Blood.
+pub const MAX_BLOOD: f64 = 7.1e87
+
+/// Each extra building costs this much more than the one before.
+pub const GROWTH: f64 = 1.15
+
+pub const TIER_NEED: [u32; 8] = [5, 25, 50, 100, 150, 200, 250, 300]
+pub const TIER_COST: [f64; 8] = [10.0, 100.0, 5e3, 5e6, 5e9, 5e12, 5e15, 5e18]
+
+/// Drops needed to fill: thimble, shot glass, a person, bathtub, hot tub, tanker, Olympic pool,
+/// Loch Ness, Great Lakes, Mediterranean, every ocean, the Moon, Earth, Jupiter, the Sun,
+/// Betelgeuse, the solar system, the Oort cloud, the Milky Way, the observable universe.
+pub const FILL: [f64; 20] = [
+    40.0, 900.0, 1e5, 3e6, 3e7, 6e8, 5e10, 1.5e17, 4.5e20, 7.5e22,
+    2.7e25, 4.4e26, 2.2e28, 2.9e31, 2.8e34, 1.3e43, 4.9e47, 2.3e56, 1.3e68, MAX_BLOOD,
+]
+
+pub const MARROW_COST: [f64; 24] = [
+    1.0, 3.0, 5.0,
+    15.0, 10.0, 25.0,
+    100.0, 60.0, 150.0,
+    1e3, 600.0, 1.5e3,
+    2e4, 1e4, 3e4,
+    1e6, 5e5, 2e6,
+    2e8, 5e8, 1e9,
+    1e11, 1e12, 1e14,
+]
+
+/// Keep two significant digits, so prices look like prices.
+fn tidy(x: f64) -> f64 {
+    let e = (10.0f64).pow(x.log10().floor() - 1.0)
+    (x / e + 0.5).floor() * e
+}
+
+/// Everything above and below, worked out once.
+pub struct Prices { cost: [f64; 20], rate: [f64; 20], up: [f64; 222] }
+pub fn Prices.new() -> Prices {
+    let p = Prices { cost: [0.0; 20], rate: [0.0; 20], up: [0.0; 222] }
+    for b in 0..NB {
+        p.cost[b] = base_cost(b)
+        p.rate[b] = base_rate(b)
+    }
+    for u in 0..NU { p.up[u] = upgrade_cost(u) }
+    p
+}
+
+/// Price of the first one, as a power of ten. The gaps widen, so there is always something just out of reach.
+pub const PRICE: [f64; 20] = [
+    1.18, 2.0, 3.04, 4.1, 5.3, 6.6, 8.0, 9.6, 11.4, 13.5,
+    15.9, 18.7, 21.9, 25.6, 29.9, 34.9, 40.7, 47.4, 55.2, 64.2,
+]
+pub fn base_cost(b: u64) -> f64 { tidy((10.0f64).pow(PRICE[b])) }
+
+/// How long one takes to pay for its first copy with no multipliers, as a power of ten of seconds.
+/// These come from `tools/calibrate.mjs`, which plays the game until new buildings turn up on schedule.
+pub const PAYBACK: [f64; 20] = [
+    2.18, 2.15, 2.40, 2.60, 2.80, 3.05, 3.35, 4.36, 4.31, 4.43,
+    4.33, 4.34, 5.61, 6.70, 8.35, 9.35, 10.34, 11.65, 13.24, 9.00,
+]
+/// Drops per second from one, before any multiplier.
+pub fn base_rate(b: u64) -> f64 {
+    if b == 0 { return 0.1 }
+    tidy(base_cost(b) / (10.0f64).pow(PAYBACK[b]))
+}
+
+pub fn upgrade_cost(u: u64) -> f64 {
+    if u < U_CLICK { return tidy(base_cost(u / TIERS) * TIER_COST[u % TIERS]) }
+    if u < U_CRIT {
+        let i = (u - U_CLICK).to_f64()
+        return tidy(100.0 * (10.0f64).pow(i * 1.15 + i * i * 0.23))
+    }
+    if u < U_CLOT { return tidy(5e3 * (10.0f64).pow((u - U_CRIT).to_f64() * 5.0)) }
+    if u < U_LEECH { return tidy(7e5 * (10.0f64).pow((u - U_CLOT).to_f64() * 5.5)) }
+    if u < U_ZIT { return tidy(3e8 * (10.0f64).pow((u - U_LEECH).to_f64() * 9.0)) }
+    if u < U_PULSE { return tidy(2e5 * (10.0f64).pow((u - U_ZIT).to_f64() * 8.0)) }
+    if u < U_TYPE { return tidy(1e4 * (10.0f64).pow((u - U_PULSE).to_f64() * 6.0)) }
+    let i = (u - U_TYPE).to_f64()
+    tidy(2e6 * (10.0f64).pow(i * 1.7 + i * i * 0.022))
+}
+
+/// Each blood type in the collection multiplies everything by this much.
+pub fn type_bonus(i: u64) -> f64 { if i < 10 { 1.10 } else if i < 20 { 1.15 } else { 1.25 } }
+
+test "the shop only ever gets more expensive" {
+    for b in 1..NB {
+        assert base_cost(b) > base_cost(b - 1) * 4.0
+        assert base_rate(b) > base_rate(b - 1)
+    }
+    for u in 0..NU {
+        assert upgrade_cost(u) > 0.0
+        assert upgrade_cost(u).is_finite()
+    }
+    for i in 1..20 { assert FILL[i] > FILL[i - 1] }
+}

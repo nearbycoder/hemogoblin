@@ -1,0 +1,162 @@
+namespace hg
+
+test "a poke is worth one drop and ten seconds of poking buys a syringe" {
+    let g = Game.new(3)
+    let x = g.click()
+    assert x >= 1.0
+    for _ in 0..200 {
+        g.tick(0.1)
+        let _ = g.click()
+    }
+    assert g.bank >= 15.0
+    assert g.buy(0, 1.0)
+    assert g.own[0] == 1.0
+    assert g.rate > 0.09
+}
+test "nobody can click faster than a goblin" {
+    let g = Game.new(3)
+    for _ in 0..1000 { let _ = g.click() }
+    assert g.clicks <= 6.0
+}
+test "buying in bulk costs the same as one at a time" {
+    let g = Game.new(3)
+    let sum: f64 = 0.0
+    let ten = g.price(4, 10.0)
+    for _ in 0..10 {
+        sum += g.price(4, 1.0)
+        g.own[4] += 1.0
+    }
+    assert (sum / ten - 1.0).abs() < 0.001
+}
+test "you can afford exactly what the shop says you can" {
+    let g = Game.new(3)
+    for k in 0..60 {
+        g.bank = (10.0f64).pow(k.to_f64() * 0.7)
+        for b in 0..NB {
+            let n = g.afford(b)
+            if n >= 1.0 { assert g.price(b, n) <= g.bank }
+            if n < 1000.0 { assert g.price(b, n + 1.0) > g.bank }
+        }
+    }
+}
+test "no money, no meat" {
+    let g = Game.new(3)
+    assert !g.buy(0, 1.0)
+    assert !g.buy(99, 1.0)
+    assert !g.upgrade(0)
+    assert !g.upgrade(9999)
+    assert !g.graft(0)
+    assert !g.pop_leech(70)
+    assert !g.squeeze()
+    assert !g.grab()
+    assert g.drain() == 0.0
+}
+test "a fat leech pays back more than it drank" {
+    let g = Game.new(3)
+    g.own[5] = 50.0
+    g.refresh()
+    g.belly[0] = 0.0
+    let a = g.life
+    for _ in 0..100 { g.tick(0.1) }
+    let ate = g.belly[0]
+    assert ate > 0.0
+    let b = g.life
+    assert g.pop_leech(0)
+    assert g.life - b > ate * 1.19
+    assert b > a
+}
+test "clots, zits and leeches all turn up on their own" {
+    let g = Game.new(8)
+    g.own[6] = 40.0
+    g.run = 1e7
+    g.refresh()
+    for _ in 0..12000 {
+        g.tick(0.25)
+        let _ = g.grab()
+        if g.zit_age > 30.0 { let _ = g.squeeze() }
+        for i in 0..MAX_LEECH { if g.belly[i] > 0.0 { let _ = g.pop_leech(i) } }
+        g.ev.clear()
+    }
+    assert g.clots > 9.0
+    assert g.zits > 7.0
+    assert g.leeches > 10.0
+}
+test "draining Gary keeps iron, marrow and trophies and nothing else" {
+    let g = Game.new(3)
+    g.life = 1e18
+    g.run = 1e18
+    g.bank = 1e18
+    g.own[3] = 20.0
+    g.ups[2] = 1
+    g.judge()
+    let scabs = g.scabs()
+    let got = g.drain()
+    assert got > 10.0
+    assert g.bank == 0.0
+    assert g.own[3] == 0.0
+    assert !g.has(2)
+    assert g.scabs() >= scabs
+    assert g.graft(0)
+    assert g.own[0] == 10.0
+    assert g.drain() == 0.0
+}
+test "a save survives the freezer" {
+    let g = Game.new(3)
+    for i in 0..500 {
+        g.tick(0.1)
+        let _ = g.click()
+        if i % 20 == 0 { let _ = g.buy(0, 1.0) }
+    }
+    g.ups[200] = 1
+    g.marrow[4] = 1
+    g.belly[2] = 55.0
+    let s = Vec.filled<f64>(SAVE_MAX, 0.0)
+    let n = g.save(mut s)
+    assert n > 100
+    let .Some(k) = Game.load(s, 3) else { assert false; return }
+    assert k.bank == g.bank
+    assert k.own[0] == g.own[0]
+    assert k.has(200)
+    assert k.marrow[4] == 1
+    assert k.belly[2] == 55.0
+    assert k.scabs() == g.scabs()
+}
+test "a mangled save is refused, not worn as a hat" {
+    let g = Game.new(3)
+    let s = Vec.filled<f64>(SAVE_MAX, 0.0)
+    let _ = g.save(mut s)
+    let bad = s.clone()
+    bad[0] = 1.0
+    assert Game.load(bad, 1).is_none()
+    bad = s.clone()
+    bad[3] = -5.0
+    assert Game.load(bad, 1).is_none()
+    bad = s.clone()
+    bad[2] = 1e9
+    assert Game.load(bad, 1).is_none()
+    bad = s.clone()
+    bad[4] = std.f64.NAN
+    assert Game.load(bad, 1).is_none()
+    assert Game.load([], 1).is_none()
+}
+test "the universe fills up exactly once" {
+    let g = Game.new(3)
+    g.life = MAX_BLOOD * 1.01
+    g.judge()
+    g.judge()
+    assert g.won == 1.0
+    assert g.trophy[NA - 1] == 1
+    let wins: u32 = 0
+    for i in 0..g.ev.len() / 3 { if g.ev[i * 3] == EV_WIN { wins += 1 } }
+    assert wins == 1
+}
+test "time away is paid, but not forever" {
+    let g = Game.new(3)
+    g.own[2] = 10.0
+    g.refresh()
+    let day = g.away(86400.0)
+    let year = g.away(31536000.0)
+    assert day > 0.0
+    assert day == year
+    assert g.away(-5.0) == 0.0
+}

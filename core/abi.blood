@@ -1,0 +1,181 @@
+/// The WebAssembly surface. Handles are opaque boxes; every buffer belongs to the host.
+/// `web/js/core.js` is the other half of this contract.
+namespace hg
+
+pub fn version() -> u32 { 1 }
+
+/// Doubles written by `hg_state`.
+pub const STATE: u64 = 64
+
+@export("hg_new")
+pub fn hg_new(seed: u32) -> u64 { std.hot.box_new<Game>(Game.new(seed)) }
+
+/// A game from a save, or 0 if it is not one.
+@export("hg_load")
+pub fn hg_load(s: [f64], seed: u32) -> u64 {
+    let .Some(g) = Game.load(s, seed) else { return 0 }
+    std.hot.box_new<Game>(move g)
+}
+@export("hg_drop")
+pub fn hg_drop(h: u64) -> bool { std.hot.try_box_drop<Game>(h) }
+
+@export("hg_save")
+pub fn hg_save(h: u64, mut o: [f64]) -> u32 {
+    let .Some(g) = std.hot.try_box_take<Game>(h) else { return 0 }
+    defer { std.hot.box_put<Game>(h, move g) }
+    g.save(mut o).to_u32()
+}
+
+@export("hg_tick")
+pub fn hg_tick(h: u64, dt: f64) {
+    let .Some(g) = std.hot.try_box_take<Game>(h) else { return }
+    defer { std.hot.box_put<Game>(h, move g) }
+    g.tick(dt)
+}
+@export("hg_away")
+pub fn hg_away(h: u64, secs: f64) -> f64 {
+    let .Some(g) = std.hot.try_box_take<Game>(h) else { return 0.0 }
+    defer { std.hot.box_put<Game>(h, move g) }
+    g.away(secs)
+}
+
+/// Do something. `verb`: 0 click, 1 buy `n` of `a`, 2 upgrade `a`, 3 grab the clot, 4 pop leech `a`,
+/// 5 squeeze the zit, 6 exsanguinate, 7 graft marrow `a`, 8 set Igor to `a`, 9 award secret `a`.
+/// Returns drops for a click, iron for a drain, otherwise 1 or 0.
+@export("hg_do")
+pub fn hg_do(h: u64, verb: u32, a: u32, n: f64) -> f64 {
+    let .Some(g) = std.hot.try_box_take<Game>(h) else { return 0.0 }
+    defer { std.hot.box_put<Game>(h, move g) }
+    let k = a.to_u64()
+    if verb == 0 { return g.click() }
+    if verb == 6 { return g.drain() }
+    let ok = if verb == 1 { g.buy(k, n) } else if verb == 2 { g.upgrade(k) } else if verb == 3 {
+        g.grab()
+    } else if verb == 4 { g.pop_leech(k) } else if verb == 5 { g.squeeze() } else if verb == 7 {
+        g.graft(k)
+    } else if verb == 8 {
+        g.igor = if a == 1 { 1.0 } else { 0.0 }
+        true
+    } else if verb == 9 { k < NA - 1 - T_SECRET && g.award(T_SECRET + k) } else { false }
+    if ok { 1.0 } else { 0.0 }
+}
+
+@export("hg_state")
+pub fn hg_state(h: u64, mut o: [f64]) -> u32 {
+    let .Some(g) = std.hot.try_box_take<Game>(h) else { return 0 }
+    defer { std.hot.box_put<Game>(h, move g) }
+    if o.len() < STATE { return 0 }
+    let (share, cap) = g.away_terms()
+    let v: [f64; 40] = [
+        g.bank, g.run, g.life, g.iron, g.iron_all, g.clicks, g.crits, g.clots,
+        g.leeches, g.zits, g.fevers, g.drains, g.play, g.best, g.won, g.igor,
+        g.rate, g.raw, g.poke(), g.heat, g.rage, g.fever, g.fever_len(), g.frenzy,
+        g.clickfest, g.clot_left, if g.zit_age < 0.0 { -1.0 } else { g.zit_ripe() }, g.zit_hp.to_f64(), g.iron_ready(), g.steady(),
+        g.scabs(), share, cap, g.filled.to_f64(), MAX_BLOOD, g.leech_slots().to_f64(),
+        g.count(0, NU), IRON_UNIT, IRON_POW, 0.0,
+    ]
+    for i in 0..40 { o[i] = v[i] }
+    for i in 0..MAX_LEECH { o[40 + i] = g.belly[i] }
+    48
+}
+
+/// For each building: owned, price of `n` (0 means as many as possible), how many that is, drops per
+/// second from one.
+@export("hg_shop")
+pub fn hg_shop(h: u64, n: f64, mut o: [f64]) -> u32 {
+    let .Some(g) = std.hot.try_box_take<Game>(h) else { return 0 }
+    defer { std.hot.box_put<Game>(h, move g) }
+    if o.len() < NB * 4 { return 0 }
+    let m = g.steady()
+    for b in 0..NB {
+        let k = if n >= 1.0 { n } else { g.afford(b).max(1.0) }
+        o[b * 4] = g.own[b]
+        o[b * 4 + 1] = g.price(b, k)
+        o[b * 4 + 2] = k
+        o[b * 4 + 3] = g.each(b) * m
+    }
+    NB.to_u32()
+}
+/// Shelf state of every upgrade, then every trophy, then every marrow node (0 locked, 1 open, 2 owned).
+@export("hg_flags")
+pub fn hg_flags(h: u64, mut o: [u8]) -> u32 {
+    let .Some(g) = std.hot.try_box_take<Game>(h) else { return 0 }
+    defer { std.hot.box_put<Game>(h, move g) }
+    if o.len() < NU + NA + NM { return 0 }
+    for u in 0..NU { o[u] = g.shelf(u).to_u8() }
+    for t in 0..NA { o[NU + t] = g.trophy[t] }
+    for m in 0..NM {
+        o[NU + NA + m] = if g.marrow[m] == 1 { 2 } else if g.can_graft(m) { 1 } else { 0 }
+    }
+    (NU + NA + NM).to_u32()
+}
+/// Price list: buildings, upgrades, marrow, fills.
+@export("hg_prices")
+pub fn hg_prices(mut o: [f64]) -> u32 {
+    if o.len() < NB + NU + NM + 20 { return 0 }
+    for b in 0..NB { o[b] = base_cost(b) }
+    for u in 0..NU { o[NB + u] = upgrade_cost(u) }
+    for m in 0..NM { o[NB + NU + m] = MARROW_COST[m] }
+    for i in 0..20 { o[NB + NU + NM + i] = FILL[i] }
+    (NB + NU + NM + 20).to_u32()
+}
+/// How far along trophy `t` is, 0..1.
+@export("hg_goal")
+pub fn hg_goal(h: u64, t: u32) -> f64 {
+    let .Some(g) = std.hot.try_box_take<Game>(h) else { return 0.0 }
+    defer { std.hot.box_put<Game>(h, move g) }
+    if t.to_u64() >= NA { return 0.0 }
+    let (have, need) = g.goal(t.to_u64())
+    (have / need).min(1.0)
+}
+/// Drain the event queue as (kind, a, b) triples. Returns the number of doubles written.
+@export("hg_events")
+pub fn hg_events(h: u64, mut o: [f64]) -> u32 {
+    let .Some(g) = std.hot.try_box_take<Game>(h) else { return 0 }
+    defer { std.hot.box_put<Game>(h, move g) }
+    let n = std.num.min(g.ev.len(), o.len() / 3 * 3)
+    for i in 0..n { o[i] = g.ev[i] }
+    g.ev.clear()
+    n.to_u32()
+}
+
+// ---- gore ----
+
+@export("hg_gore_new")
+pub fn hg_gore_new(seed: u32) -> u64 { std.hot.box_new<Gore>(Gore.new(seed)) }
+
+@export("hg_gore_stage")
+pub fn hg_gore_stage(h: u64, w: f32, gx: f32, gy: f32, gr: f32, level: f32) {
+    let .Some(o) = std.hot.try_box_take<Gore>(h) else { return }
+    defer { std.hot.box_put<Gore>(h, move o) }
+    o.stage(w, gx, gy, gr, level)
+}
+@export("hg_gore_spurt")
+pub fn hg_gore_spurt(h: u64, x: f32, y: f32, dx: f32, dy: f32, spread: f32, r: f32, n: u32, kind: u32) {
+    let .Some(o) = std.hot.try_box_take<Gore>(h) else { return }
+    defer { std.hot.box_put<Gore>(h, move o) }
+    o.spurt(x, y, dx, dy, spread, r, n, kind)
+}
+@export("hg_gore_glass")
+pub fn hg_gore_glass(h: u64, x: f32, y: f32, r: f32, n: u32, kind: u32) {
+    let .Some(o) = std.hot.try_box_take<Gore>(h) else { return }
+    defer { std.hot.box_put<Gore>(h, move o) }
+    o.glass(x, y, r, n, kind)
+}
+@export("hg_gore_slap")
+pub fn hg_gore_slap(h: u64, x: f32, power: f32) {
+    let .Some(o) = std.hot.try_box_take<Gore>(h) else { return }
+    defer { std.hot.box_put<Gore>(h, move o) }
+    o.slap(x, power)
+}
+/// Step, then write droplets and the pool surface. Returns droplets | plops << 16.
+@export("hg_gore_step")
+pub fn hg_gore_step(h: u64, dt: f32, mut drops: [f32], mut pool: [f32]) -> u32 {
+    let .Some(o) = std.hot.try_box_take<Gore>(h) else { return 0 }
+    defer { std.hot.box_put<Gore>(h, move o) }
+    o.step(dt)
+    for i in 0..COLS { if i < pool.len() { pool[i] = 1000.0 - o.level - o.h[i] } }
+    let p = o.plops.min(255.0).floor()
+    o.plops -= p
+    o.write(mut drops) | (p.to_u32() << 16)
+}

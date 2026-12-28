@@ -1,0 +1,35 @@
+/// Small deterministic random stream. The same save always bleeds the same way.
+namespace hg
+
+@inline
+@overflow(wrap)
+pub fn hash(x: u32) -> u32 {
+    let s: u32 = x * 747796405 + 2891336453
+    let w: u32 = ((s >> ((s >> 28) + 4)) ^ s) * 277803737
+    (w >> 22) ^ w
+}
+
+pub struct Rng { s: u32 }
+
+pub fn Rng.of(seed: u32) -> Rng { Rng { s: hash(seed ^ 2654435769) } }
+@overflow(wrap)
+pub fn Rng.next(mut r: Rng) -> u32 {
+    r.s = r.s * 1664525 + 1013904223
+    hash(r.s)
+}
+/// Uniform in `[0, 1)`.
+pub fn Rng.f(mut r: Rng) -> f64 { r.next().to_f64() * 0.00000000023283064365386963 }
+pub fn Rng.range(mut r: Rng, a: f64, b: f64) -> f64 { a + (b - a) * r.f() }
+
+test "the stream stays in range and does not get stuck" {
+    let r = Rng.of(4)
+    let sum: f64 = 0.0
+    for _ in 0..4000 {
+        let x = r.f()
+        assert x >= 0.0
+        assert x < 1.0
+        sum += x
+    }
+    assert sum > 1900.0
+    assert sum < 2100.0
+}

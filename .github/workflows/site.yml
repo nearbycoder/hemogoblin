@@ -1,0 +1,47 @@
+name: Test and deploy
+on:
+  push: { branches: [main] }
+  pull_request:
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: "site-${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env: { BLOOD_VERSION: 0.0.25, BLOOD_CC: /usr/bin/clang-19, BLOOD_WASM_LD: /usr/bin/wasm-ld-19, CHROME: google-chrome }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - name: Install Blood
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq clang-19 lld-19
+          curl -fsSLO "https://github.com/anomalyco/blood/raw/v$BLOOD_VERSION/tools/install/install.sh"
+          sh install.sh --version "$BLOOD_VERSION" && rm install.sh
+          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+      - name: Core tests
+        run: blood test --release
+        working-directory: core
+      - run: tools/build.sh
+      - name: The universe can still be filled
+        run: node tools/balance.mjs keen 100 | tee /dev/stderr | grep -q 'MAXIMUM BLOOD'
+      - name: Assemble the site
+        run: cp -r web _site && node tools/stamp.mjs _site
+      - name: Play it in Chrome
+        run: |
+          PART=game node tools/smoke.mjs _site & a=$!
+          PART=site node tools/smoke.mjs _site & b=$!
+          wait $a && wait $b
+      - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main'
+        with: { path: _site }
+  deploy:
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    permissions: { pages: write, id-token: write }
+    environment: { name: github-pages, url: "${{ steps.pages.outputs.page_url }}" }
+    steps:
+      - id: pages
+        uses: actions/deploy-pages@v4

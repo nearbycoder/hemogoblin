@@ -1,0 +1,10 @@
+/// Hemogoblin: the whole economy and all of the gore physics, written in Blood and compiled to one
+/// freestanding `wasm32-unknown-unknown` module. No capabilities, no host imports, no `unsafe`.
+Package {
+    name: "hemogoblin"
+    src: "."
+    entry: "hg.version"
+    deps: []
+    caps: []
+    ffi: Ffi { symbols: ["hg_*"] }
+}
