@@ -3,7 +3,7 @@
 
 export const NB = 20, NU = 222, NA = 182, NM = 24, TIERS = 8, COLS = 96, DROPS = 900, SECRET = 170;
 export const EV = { CRIT: 1, CLOT: 2, CLOT_GONE: 3, CLOT_GET: 4, LEECH: 5, LEECH_POP: 6, ZIT: 7, ZIT_HIT: 8, ZIT_POP: 9,
-  FEVER: 10, FEVER_END: 11, TROPHY: 12, FILL: 13, DRAIN: 14, WIN: 15, AUTOBUY: 16, NURSE: 17 };
+  FEVER: 10, FEVER_END: 11, TROPHY: 12, FILL: 13, DRAIN: 14, WIN: 15, AUTOBUY: 16, NURSE: 17, ERUPT: 18, ORBIT: 19 };
 const FIELDS = `bank run life iron ironAll clicks crits clots leeches zits fevers drains play best won igor
 rate raw poke heat rage fever feverLen frenzy clickfest clotLeft zit zitHp ironReady steady scabs awayShare awayCap
 filled max leechSlots ups ironUnit ironPow`.split(/\s+/);
@@ -16,6 +16,7 @@ export async function compile(url) {
 
 export class Core {
   constructor(module) {
+    this.module = module;
     this.e = new WebAssembly.Instance(module, {}).exports;
     this.e.__wasm_call_ctors?.();
     this.bufs = {};
@@ -24,6 +25,7 @@ export class Core {
     this.e.hg_prices(b, n);
     const p = Array.from(new Float64Array(this.e.memory.buffer, b, n));
     this.costB = p.slice(0, NB); this.costU = p.slice(NB, NB + NU);
+    const kb = this.buf('kinds', 240); this.e.hg_kinds(kb, 240); this.kinds = Uint8Array.from(new Uint8Array(this.e.memory.buffer, kb, 240));
     this.costM = p.slice(NB + NU, NB + NU + NM); this.fill = p.slice(NB + NU + NM);
   }
   buf(name, bytes) {
@@ -95,6 +97,7 @@ export class Core {
   stage(w, gx, gy, gr, level) { this.e.hg_gore_stage(this.g, w, gx, gy, gr, level); }
   spurt(x, y, dx, dy, spread, r, n, kind = 0) { this.e.hg_gore_spurt(this.g, x, y, dx, dy, spread, r, n, kind); }
   glass(x, y, r, n, kind = 0) { this.e.hg_gore_glass(this.g, x, y, r, n, kind); }
+  face(x, y) { return this.e.hg_face(x, y); }
   slap(x, p) { this.e.hg_gore_slap(this.g, x, p); }
   gore(dt) {
     const d = this.buf('drops', DROPS * 32), p = this.buf('pool', COLS * 4);

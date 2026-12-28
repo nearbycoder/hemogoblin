@@ -74,8 +74,8 @@ pub fn base_cost(b: u64) -> f64 { tidy((10.0f64).pow(PRICE[b])) }
 /// How long one takes to pay for its first copy with no multipliers, as a power of ten of seconds.
 /// These come from `tools/calibrate.mjs`, which plays the game until new buildings turn up on schedule.
 pub const PAYBACK: [f64; 20] = [
-    2.18, 2.15, 2.40, 2.60, 2.80, 3.05, 3.35, 4.36, 4.31, 4.43,
-    4.33, 4.34, 5.61, 6.70, 8.35, 9.35, 10.34, 11.65, 13.24, 9.00,
+    2.18, 2.15, 2.40, 2.60, 2.80, 3.05, 3.46, 4.93, 3.90, 3.96,
+    4.26, 4.35, 5.85, 6.91, 8.61, 10.29, 11.25, 12.61, 13.71, 10.18,
 ]
 /// Drops per second from one, before any multiplier.
 pub fn base_rate(b: u64) -> f64 {
@@ -98,8 +98,8 @@ pub fn upgrade_cost(u: u64) -> f64 {
     tidy(2e6 * (10.0f64).pow(i * 1.7 + i * i * 0.022))
 }
 
-/// Each blood type in the collection multiplies everything by this much.
-pub fn type_bonus(i: u64) -> f64 { if i < 10 { 1.10 } else if i < 20 { 1.15 } else { 1.25 } }
+/// How strong each blood type in the collection is. What it strengthens is up to `TYPE_KIND`.
+pub fn type_bonus(i: u64) -> f64 { if i < 10 { 0.10 } else if i < 20 { 0.15 } else { 0.25 } }
 
 test "the shop only ever gets more expensive" {
     for b in 1..NB {

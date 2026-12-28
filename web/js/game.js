@@ -2,7 +2,7 @@ import { Core, compile, EV, NB, NU, NA, NM, SECRET } from './core.js';
 import { Stage, DYES } from './stage.js';
 import { Gary } from './gary.js';
 import { Audio } from './audio.js';
-import { BUILDINGS, UPGRADES, FILLS, TROPHIES, SECRET_ID, MARROW, PRIZES, NEWS, TITLES, EMPTY } from './content.js';
+import { BUILDINGS, upgrades, FILLS, TROPHIES, SECRET_ID, MARROW, PRIZES, NEWS, TITLES, EMPTY } from './content.js';
 import { buildingSvg, upgradeSvg, uiSvg, dataUrl } from './icons.js';
 import { split, long, short, time } from './format.js';
 
@@ -14,7 +14,7 @@ const pack = f => { const b = new Uint8Array(f.buffer, f.byteOffset, f.byteLengt
 const unpack = t => { try { const s = atob(t.trim()); if (!s.length || s.length % 8) return null; const b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); return new Float64Array(b.buffer); } catch { return null; } };
 
 const meta = Object.assign({ t: Date.now(), name: 'Gary', dye: 'red', music: .7, sfx: .8, voice: 1, amount: 1, shake: true, heard: {} }, JSON.parse(store.get(META) || '{}'));
-let core, stage, audio, s, dead = false;
+let core, stage, audio, s, UPGRADES, dead = false;
 
 // ---------------------------------------------------------------- saving
 function save() { if (dead || !core?.h) return; meta.t = Date.now(); if (!store.set(KEY, pack(core.save())) && !save.moaned) { save.moaned = 1; toast('gear', 'Can’t save', 'This browser is blocking storage. Export your save in Settings.'); } store.set(META, JSON.stringify(meta)); }
@@ -74,7 +74,7 @@ let clotPos = null, nurseShow = 0;
 function handle(k, a, b) {
   const [X, Y, R] = [stage.gx, stage.gy, stage.gr];
   switch (k) {
-    case EV.CLOT: { const el = $('#clot'); clotPos = { x: stage.cw * (.14 + Math.random() * .72), y: stage.ch * (.3 + Math.random() * .4), p: Math.random() * 9 }; el.innerHTML = uiSvg('clot'); el.hidden = false; audio.sfx('clot', { vol: .7 }); audio.say('g_clot', 2, 120); break; }
+    case EV.CLOT: { const el = $('#clot'); clotPos = { x: stage.cw * (.14 + Math.random() * .72), y: stage.ch * (.3 + Math.random() * .4), p: Math.random() * 9 }; el.innerHTML = stage.gl ? '' : uiSvg('clot'); el.hidden = false; audio.sfx('clot', { vol: .7 }); audio.say('g_clot', 2, 120); break; }
     case EV.CLOT_GONE: $('#clot').hidden = true; break;
     case EV.CLOT_GET: {
       $('#clot').hidden = true; const [x, y] = clotPos ? [clotPos.x / stage.k, clotPos.y / stage.k] : [X, Y]; core.spurt(x, y, 0, -500, 700, 18, 50, 2); core.glass(x, y, 40, 14, 2); stage.bump(9);
@@ -91,6 +91,9 @@ function handle(k, a, b) {
     case EV.WIN: win(a); break;
     case EV.AUTOBUY: flash(a < 100 ? a : -1); break;
     case EV.NURSE: { const n = performance.now(); if (n - nurseShow > 240) { nurseShow = n; const q = Math.random() * 6.28, [x, y] = stage.fromBody(Math.cos(q) * .7, Math.sin(q) * .7); core.spurt(x, y, Math.cos(q) * 260, -380, 120, 9, 3); stage.gary.poke(Math.cos(q), Math.sin(q), .25); } break; }
+    case EV.ERUPT: { // something you own goes off under the surface
+      const x = stage.w * (.12 + Math.random() * .76), y = 1000 - stage.level; for (let i = 0; i < 5; i++) setTimeout(() => core.spurt(x, y - 8, 0, -1250 + i * 120, 150, 20 - i * 2, 14), i * 70); core.slap(x, 620); stage.bump(5); audio.sfx('gush', { vol: .35 }); pop(x, y - 150, `${BUILDINGS[a][0]} erupts! +${short(b)}`, 'gold small'); break; }
+    case EV.ORBIT: core.spurt(X, Y - R * .4, 0, -900, 900, 30, 90); for (let i = 0; i < 5; i++) core.glass(Math.random() * stage.w, Math.random() * 700, 60, 12); stage.bump(26); stage.gary.poke(0, -.8, 3); pop(X, Y - R, 'FROM ORBIT!', 'big'); pop(X, Y - R * .4, '+' + short(a), 'gold'); audio.sfx('explode', { vol: .8 }); break;
     case EV.CRIT: break;
   }
 }
@@ -107,7 +110,7 @@ function drain() {
   const G = stage.gary; audio.say('r_drain', 9, 0); audio.sfx('drain'); G.mood = 'fever'; stage.bump(20);
   setTimeout(() => { audio.sfx('explode'); stage.burst(); G.gone = 1; $('#flood').hidden = false; audio.say('g_drain', 9, 0); }, 1500);
   setTimeout(() => { const got = core.drain(); audioEvents(); s = core.state(); save(); show('marrow'); toast('bone', 'Drained', `+${long(got)} iron. Spend it on something bony.`, 6000); }, 3100);
-  setTimeout(() => { $('#flood').hidden = true; G.gone = 0; G.mood = 'ok'; G.poke(0, 1, 2); audio.say(Math.random() < .5 ? 'g_reborn' : 'r_reborn', 9, 0); refresh(true); }, 6000);
+  setTimeout(() => { $('#flood').hidden = true; G.gone = 0; G.mood = 'ok'; stage.gl?.wash(); G.poke(0, 1, 2); audio.say(Math.random() < .5 ? 'g_reborn' : 'r_reborn', 9, 0); refresh(true); }, 6000);
 }
 
 // ---------------------------------------------------------------- the panel
@@ -170,7 +173,7 @@ async function install() {
   if (promptEv) { promptEv.prompt(); await promptEv.userChoice; promptEv = null; return; }
   dialog(ios ? '<h2>On iPhone or iPad</h2><p>1. Tap <b>Share</b> in the browser bar.</p><p>2. Choose <b>Add to Home Screen</b>.</p><p>3. Tap <b>Add</b>. That’s it, he lives with you now.</p>' : '<h2>Install</h2><p><b>Android:</b> open the browser menu (⋮) and choose <b>Install app</b> or <b>Add to Home screen</b>.</p><p><b>Computer:</b> in Chrome or Edge, use the install icon at the end of the address bar.</p>');
 }
-function dye() { const c = DYES[meta.dye] ?? DYES.red; stage.gl?.dye(c); }
+function dye() { const c = DYES[meta.dye] ?? DYES.red; stage.dye(c); }
 
 // ---------------------------------------------------------------- tooltips
 function hint(el, fn, tapShows = false) {
@@ -196,7 +199,7 @@ function refresh(force) {
   for (const [t, k] of [['shop', n], ['marrow', nodes]]) { const b = $('#tab-' + t); let d = $('.dot', b); if (!!d !== k > 0) { d ? d.remove() : b.append(make('<span class="dot"></span>')); d = $('.dot', b); } if (d) setText(d, String(k)); }
   if (tab === 'shop') {
     const vis = []; for (let u = 0; u < NU; u++) if (F[u] === 1) vis.push(u); vis.sort((a, b) => core.costU[a] - core.costU[b]); const list = vis.slice(0, 18), sig = list.join();
-    if (sig !== upSig) { upSig = sig; hideTip(); const box = $('#ups'); box.textContent = ''; for (const u of list) { const U = UPGRADES[u], el = make(`<button class="up" data-u="${u}" aria-label="${esc(U.name)}">${upgradeSvg(U)}${U.b !== undefined ? `<em>${['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'][u % 8]}</em>` : ''}</button>`); let how = 'mouse'; el.addEventListener('pointerdown', e => { how = e.pointerType; }); el.onclick = () => { const info = () => upTip(u, how !== 'mouse'); if (how !== 'mouse' && tipFor?.el !== el) { tip(el, info); return; } if (core.upgrade(u)) { s = core.state(); audio.sfx('upgrade', { vol: .8 }); stage.bump(6); stage.gary.poke(0, 1, 1.2); toast(upgradeSvg(U), U.name, U.effect); hideTip(); refresh(true); } else { audio.sfx('deny', { vol: .6 }); audio.say('g_broke', 1, 60); } }; hint(el, () => upTip(u)); box.append(el); } }
+    if (sig !== upSig) { upSig = sig; hideTip(); const box = $('#ups'); box.textContent = ''; for (const u of list) { const U = UPGRADES[u], el = make(`<button class="up" data-u="${u}" aria-label="${esc(U.name)}">${upgradeSvg(u)}${U.b !== undefined ? `<em>${buildingSvg(U.b)}</em>` : ''}</button>`); let how = 'mouse'; el.addEventListener('pointerdown', e => { how = e.pointerType; }); el.onclick = () => { const info = () => upTip(u, how !== 'mouse'); if (how !== 'mouse' && tipFor?.el !== el) { tip(el, info); return; } if (core.upgrade(u)) { s = core.state(); audio.sfx('upgrade', { vol: .8 }); stage.bump(6); stage.gary.poke(0, 1, 1.2); toast(upgradeSvg(u), U.name, U.effect); hideTip(); refresh(true); } else { audio.sfx('deny', { vol: .6 }); audio.say('g_broke', 1, 60); } }; hint(el, () => upTip(u)); box.append(el); } }
     for (const el of $('#ups').children) cls(el, 'can', core.costU[+el.dataset.u] <= s.bank); $('#noups').hidden = list.length > 0;
     for (const b of $('#amounts').querySelectorAll('[data-n]')) b.setAttribute('aria-pressed', +b.dataset.n === meta.amount);
     const ig = $('#igor'); ig.hidden = F[NU + NA + 7] !== 2; ig.setAttribute('aria-pressed', !!s.igor); setText(ig, `Igor: ${s.igor ? 'on' : 'off'}`);
@@ -234,7 +237,7 @@ const art = []; let worksT = 0;
 function drawWorks(t) {
   const own = [...Array(NB).keys()].filter(b => shopNow[b * 4] > 0), c = $('#works canvas'), W = $('#works').clientWidth, H = 104, d = Math.min(2, devicePixelRatio || 1); $('#noworks').hidden = own.length > 0; const h = own.length * H; if (c.width !== Math.round(W * d) || c.height !== Math.round(h * d)) { c.width = W * d; c.height = h * d; c.style.height = h + 'px'; }
   if (!h) return; const x = c.getContext('2d'); x.setTransform(d, 0, 0, d, 0, 0); const top = page.works.scrollTop - 60, bot = top + page.works.clientHeight + 100;
-  own.forEach((b, r) => { const y = r * H; if (y + H < top || y > bot) return; x.fillStyle = ['#62b3a6', '#e8a04a', '#7d93c9', '#c96f86', '#8fae5a', '#b48ac2'][b % 6]; x.fillRect(0, y, W, H - 6); x.fillStyle = 'rgba(29,11,18,.18)'; for (let i = 0; i < W; i += 34) x.fillRect(i + (b % 2) * 17, y + 4, 3, H - 34); x.fillStyle = '#7a4a2a'; x.fillRect(0, y + H - 30, W, 24); x.fillStyle = '#c8102e'; x.beginPath(); x.moveTo(0, y + H - 6); for (let i = 0; i <= W; i += 14) x.lineTo(i, y + H - 16 - Math.min(9, shopNow[b * 4] * .1) + Math.sin(i * .05 + t * 2 + b) * 2.5); x.lineTo(W, y + H - 6); x.fill();
+  own.forEach((b, r) => { const y = r * H; if (y + H < top || y > bot) return; { const [c1, c2] = [['#3f8f86', '#164643'], ['#c98436', '#5a2f12'], ['#5a70ad', '#232c52'], ['#ad4f68', '#4a1428'], ['#6f9040', '#29390f'], ['#8d62a0', '#38204a']][b % 6], g = x.createRadialGradient(W * .4, y - 10, 10, W * .4, y + 20, W * .7); g.addColorStop(0, c1); g.addColorStop(1, c2); x.fillStyle = g; x.fillRect(0, y, W, H - 6); } x.fillStyle = 'rgba(29,11,18,.18)'; for (let i = 0; i < W; i += 34) x.fillRect(i + (b % 2) * 17, y + 4, 3, H - 34); { const g = x.createLinearGradient(0, y + H - 30, 0, y + H - 6); g.addColorStop(0, '#a86f42'); g.addColorStop(.18, '#6b3f22'); g.addColorStop(1, '#2b160c'); x.fillStyle = g; x.fillRect(0, y + H - 30, W, 24); } { const g = x.createLinearGradient(0, y + H - 26, 0, y + H - 6); g.addColorStop(0, '#ff5a6c'); g.addColorStop(.25, '#c8102e'); g.addColorStop(1, '#5c0616'); x.fillStyle = g; } x.beginPath(); x.moveTo(0, y + H - 6); for (let i = 0; i <= W; i += 14) x.lineTo(i, y + H - 16 - Math.min(9, shopNow[b * 4] * .1) + Math.sin(i * .05 + t * 2 + b) * 2.5); x.lineTo(W, y + H - 6); x.fill();
     const n = Math.min(24, shopNow[b * 4]), gap = Math.min(50, (W - 56) / Math.max(1, n - 1)); if (!art[b]) { art[b] = new Image(); art[b].src = dataUrl(buildingSvg(b)); }
     if (art[b].complete) for (let i = 0; i < n; i++) { const j = Math.abs(Math.sin(t * (3 + (i * 7 % 5) * .3) + i * 1.9)), sx = 8 + i * gap, sy = y + 24 + (i % 2) * 7 - j * 9; x.save(); x.translate(sx + 20, sy + 42); x.scale(1 + (1 - j) * .1, 1 - (1 - j) * .1); x.drawImage(art[b], -21, -42, 42, 42); x.restore(); const q = (t * 1.4 + i * .37) % 1; if (i % 3 === 0) { x.fillStyle = '#c8102e'; x.beginPath(); x.ellipse(sx + 20, sy + 40 + q * 22, 2.5, 4, 0, 0, 7); x.fill(); } }
     x.font = '900 14px Grandstander,sans-serif'; const label = `${shopNow[b * 4]} ${BUILDINGS[b][shopNow[b * 4] === 1 ? 0 : 1]}`; x.lineWidth = 5; x.strokeStyle = '#1d0b12'; x.lineJoin = 'round'; x.strokeText(label, 9, y + 18); x.fillStyle = '#fff'; x.fillText(label, 9, y + 18); });
@@ -244,14 +247,14 @@ function drawWorks(t) {
 // ---------------------------------------------------------------- the heartbeat of it all
 let last = 0, tickN = 0, uiT = 0, newsT = 0, started = false, idleSaid = 0;
 function frame(now) {
-  requestAnimationFrame(frame); let dt = (now - last) / 1000; last = now; if (!(dt > 0)) return; if (dt > 1) { catchUp(dt); dt = .016; } tickN++;
+  requestAnimationFrame(frame); let dt = (now - last) / 1000; last = now; if (!(dt > 0)) return; const real = dt; if (dt > 1) { catchUp(dt); dt = .016; } tickN++;
   core.tick(dt); audioEvents(); s = core.state();
   const o = Math.max(0, Math.min(1, Math.log10(Math.max(1, s.life)) / Math.log10(s.max))); stage.level = 55 + o * 235; if (stage.cw < 500) stage.level += 20;
   const G = stage.gary, idle = (now - lastTouch) / 1000; if (G.mood !== 'fever') G.mood = idle > 90 && s.heat === 0 ? 'sleep' : 'ok';
   const m = audio.mouth(), who = audio.now?.who; G.talk = who === 'r' ? m : 0; stage.goblin.talk = who === 'g' ? m : 0;
   for (let i = 0; i < 8; i++) fat[i] = Math.min(1, s.belly[i] / (s.raw * 480 + 1));
-  stage.step(Math.min(dt, .05), { bpm: bpm() }); stage.draw({ wear: o * 1.7, zit: s.zit, zitHp: s.zitHp, belly: s.belly, fat }); if (started) stage.watch(dt); drawEcg(dt);
-  if (clotPos && !$('#clot').hidden) { const e = $('#clot').style; e.left = clotPos.x + Math.sin(now / 700 + clotPos.p) * 24 + 'px'; e.top = clotPos.y + Math.cos(now / 900 + clotPos.p) * 18 + 'px'; }
+  if (started) stage.watch(real); stage.step(Math.min(dt, .05), { bpm: bpm() }); stage.draw({ wear: o * 1.7, zit: s.zit, zitHp: s.zitHp, belly: s.belly, fat }); drawEcg(dt);
+  if (clotPos && !$('#clot').hidden) { const e = $('#clot').style, x = clotPos.x + Math.sin(now / 700 + clotPos.p) * 24, y = clotPos.y + Math.cos(now / 900 + clotPos.p) * 18; e.left = x + 'px'; e.top = y + 'px'; stage.clot = { x: x / stage.k, y: y / stage.k }; } else stage.clot = null;
   if (bubbleWho) placeBubble();
   if (tab === 'works' && now - worksT > 32) { worksT = now; drawWorks(now / 1000); }
   hud(); if (now - uiT > 200) { uiT = now; refresh(); } if (now - newsT > 11000) { newsT = now; headline(); }
@@ -262,13 +265,13 @@ const fat = new Array(8).fill(0);
 function catchUp(secs) { if (secs < 90) { for (let i = 0; i < secs; i++) core.tick(1); return; } const got = core.away(secs); s = core.state(); welcomeBack(secs, got); }
 function welcomeBack(secs, got) { if (got < 1) return; dialog(`<h2>You’re back!</h2><p>You were gone for ${time(secs)}. We kept squeezing.</p><p><strong>+${long(got)} drops</strong></p>${secs > s.awayCap ? `<p>${esc(meta.name)} dried up after ${time(s.awayCap)}. The Marrow can fix that.</p>` : ''}`, [['Mop it up', () => { audio.wake(); audio.say(Math.random() < .5 ? 'g_back' : 'r_back', 3, 5); }]]); }
 
-let bubbleWho = null; function placeBubble() { const b = $('#bubble'), w = b.offsetWidth, h = b.offsetHeight, k = stage.k; let x, y; if (bubbleWho === 'g') { x = stage.gobX * k - w + 60; y = (1000 - stage.level - 250) * k - h; b.className = 'r'; } else { x = (stage.gx + stage.gr * .5) * k; y = (stage.gy - stage.gr * .95) * k - h; b.className = ''; if (x + w > stage.cw - 8) b.className = 'r'; } b.style.left = Math.max(8, Math.min(stage.cw - w - 8, x)) + 'px'; b.style.top = Math.max(44, y) + 'px'; }
+let bubbleWho = null; function placeBubble() { const b = $('#bubble'), w = b.offsetWidth, h = b.offsetHeight, k = stage.k; let x, y; if (bubbleWho === 'g') { x = stage.gobX * k - w + 60; y = (1000 - stage.level - 250) * k - h; b.className = 'r'; } else if (innerWidth > 820) { x = (stage.gx - stage.gr * .75) * k - w; y = (stage.gy - stage.gr * .7) * k - h; b.className = 'r'; } else { x = (stage.gx + stage.gr * .5) * k; y = (stage.gy + stage.gr * .55) * k; b.className = 'r'; } b.style.left = Math.max(8, Math.min(stage.cw - w - 8, x)) + 'px'; b.style.top = Math.max(44, y) + 'px'; }
 
 async function boot() {
-  const mod = await compile(new URL('../wasm/hemogoblin.wasm', import.meta.url)); core = new Core(mod);
+  const mod = await compile(new URL('../wasm/hemogoblin.wasm', import.meta.url)); core = new Core(mod); UPGRADES = upgrades(core.kinds);
   const raw = store.get(KEY), old = raw && unpack(raw); let hurt = false; if (!(old && core.open(old))) { if (raw) { hurt = true; store.set(KEY + '.broken', raw); } core.open(null); }
   s = core.state(); audio = new Audio(new URL('../audio/', import.meta.url).href); for (const k of ['music', 'sfx', 'voice']) audio.vol[k] = meta[k];
-  stage = new Stage($('#shaker'), core, { gw: .25, gr: 205, gy: 535 }); if (!meta.shake) stage.calm = true; dye(); buildPanel();
+  stage = new Stage($('#shaker'), core, { gw: .25, gr: 205, gy: 535, tall: { gy: 575, gr: 185 } }); if (!meta.shake) stage.calm = true; dye(); buildPanel();
   audio.onspeak = (who, text) => { bubbleWho = who; const b = $('#bubble'); stage.goblin.want = who === 'g' ? 1 : 0; b.hidden = !who; if (who) { b.firstChild.textContent = text.replaceAll('Gary', meta.name); b.style.animation = 'none'; void b.offsetWidth; b.style.animation = ''; placeBubble(); } };
   stage.onbeat = () => audio.thump(.35 + s.heat * .5); let plopT = 0; stage.onplop = n => { const t = performance.now(); if (t - plopT > 110) { plopT = t; audio.sfx('drip', { vol: Math.min(.5, .06 + n * .03), jitter: .35 }); } };
   bindPoking(); $('#clot').onclick = () => { audio.wake(); core.grab(); audioEvents(); }; $('#plug').onclick = askDrain; $('#news').onclick = () => { headline(); newsT = performance.now(); secret('news'); };
@@ -276,6 +279,7 @@ async function boot() {
   document.addEventListener('pointerdown', e => { if (tipFor && !e.target.closest('.up,.tro,.node,.shop')) hideTip(); }); page.shop.addEventListener('scroll', hideTip, { passive: true }); page.trophies.addEventListener('scroll', hideTip, { passive: true });
   $('#pulse').title = 'Poke faster to raise his pulse. Fill the bar for an Arterial Spray.';
   headline(); show('shop'); last = performance.now(); requestAnimationFrame(frame);
+  await Promise.race([stage.ready, new Promise(r => setTimeout(r, 9000))]);
   const go = $('#start'); go.disabled = false; go.textContent = old ? 'Keep bleeding' : 'Start bleeding';
   go.onclick = () => { if (started) return; started = true; audio.wake(); audio.music('main'); $('#title').classList.add('off'); $('#gary').focus({ preventScroll: true }); setTimeout(() => $('#title').hidden = true, 1000); lastTouch = performance.now();
     if (hurt) dialog('<h2>Clotted save</h2><p>Your save couldn’t be read, so this is a fresh game. The damaged one is kept in this browser as “hemogoblin.save.broken”.</p>');

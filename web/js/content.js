@@ -58,16 +58,37 @@ const TYPES = [['Type O', 'The classic. Pairs with everything, including carpets
   ['Dragon', 'Caution: contents extremely hot, extremely dragon.'], ['Unicorn', 'Glitter in the clots. You monster.'], ['Dinosaur', 'From a mosquito. Greg’s great-great-grandad.'], ['Liquid Nightmare', 'Best served screaming.'], ['Time Traveller’s', 'You’ll have spilled it yesterday.'], ['Antiblood', 'Do not mix. DO NOT M'], ['Quantum', 'Both inside and outside Gary until you look.'], ['God’s Own', 'He’s O positive. He’s quite upbeat.'], ['Primordial Soup of the Day', 'Comes with a roll.'], ['Type Everything', 'There is no more alphabet.']];
 
 const bonus = i => i < 10 ? 10 : i < 20 ? 15 : 25;
-/** {name, flavour, effect, family} by upgrade id. */
-export const UPGRADES = [
-  ...TIERS.flatMap((row, b) => row.map(([name, flavour]) => ({ name, flavour, effect: `${BUILDINGS[b][1]} bleed twice as much.`, b }))),
-  ...CLICK.map(([name, flavour]) => ({ name, flavour, effect: 'Pokes draw twice as much, plus 1% of your blood per second.', icon: 'finger' })),
-  ...CRIT.map(([name, flavour]) => ({ name, flavour, effect: '+2% chance to hit an artery.', icon: 'crit' })),
-  ...CLOT.map(([name, flavour], i) => ({ name, flavour, effect: i < 3 ? 'Golden clots turn up 25% sooner.' : 'Golden clot effects last 25% longer.', icon: 'clot' })),
-  ...LEECH.map(([name, flavour]) => ({ name, flavour, effect: 'Popped leeches give back 20% more.', icon: 'leech' })),
-  ...ZIT.map(([name, flavour], i) => ({ name, flavour, effect: `Zits pay ${['double', 'triple', 'four times as much'][i]}.`, icon: 'zit' })),
-  ...PULSE.map(([name, flavour]) => ({ name, flavour, effect: 'A racing pulse is worth more, and Arterial Spray lasts 1.5 s longer.', icon: 'pulse' })),
-  ...TYPES.map(([name, flavour], i) => ({ name, flavour, effect: `All bleeding +${bonus(i)}%.`, icon: 'type', hue: i })),
+/** What each effect code in core/upgrades.blood means, in the order it is defined there. */
+const EFFECT = [
+  (b, f, t) => `${b} bleed ${t < 4 ? 'twice' : 'three times'} as much.`,
+  b => `${b} bleed 1% more for every one you own.`,
+  (b, f) => `${b} bleed 1% more for each of your ${f}.`,
+  b => `Every poke also squeezes ${b} for a tenth of a second’s blood.`,
+  b => `Hitting an artery pays two seconds of ${b}.`,
+  b => `The faster Gary’s pulse, the more ${b} bleed. Up to four times as much.`,
+  b => `${b} bleed 2.5 times as much while Gary’s pulse is at rest.`,
+  b => `${b} bleed eight times as much during Arterial Spray.`,
+  b => `${b} bleed 30% more for every leech on Gary.`,
+  b => `${b} erupt about once a minute, for a minute’s worth of blood.`,
+  b => `Popping a ripe zit also pays three minutes of ${b}.`,
+  b => `Grabbing a golden clot also pays three minutes of ${b}.`,
+  b => `${b} bleed 1% more for every trophy.`,
+  b => `${b} bleed 1% more for every upgrade you own.`,
+  b => `${b} bleed 15% more for every marrow graft.`,
+  b => `${b} bleed twice as much while the game is closed.`,
+  b => `${b} are half price.`,
+  b => `${b} cheer everyone up. All bleeding +10%.`,
+];
+const CLICK_FX = ['Pokes draw twice as much.', 'Pokes also draw 1% of your blood per second.', 'Pokes draw three times as much.', 'Pokes also draw 2% of your blood per second.', 'Pokes draw four times as much.', 'Every 5th poke counts as five.', 'Every 20th poke is a headbutt, worth twenty.', 'Arteries pay five more pokes each.', 'Pokes also draw 3% of your blood per second.', 'Pokes are worth twice as much during Arterial Spray.', 'Every 100th poke comes from orbit and pays a minute of all your blood.', 'Pokes also draw 5% of your blood per second.'];
+const CRIT_FX = ['+3% chance to hit an artery.', 'Arteries pay five more pokes each.', '+5% chance to hit an artery.', 'Arteries pay ten more pokes each.'];
+const CLOT_FX = ['Golden clots turn up 25% sooner.', 'Golden clots wait twice as long to be grabbed.', 'Golden clots turn up another 30% sooner.', 'Golden clot effects last 50% longer.', 'Chunky Lumps are twice as chunky.', 'One golden clot in five has a twin right behind it.'];
+const LEECH_FX = ['Leeches turn up twice as often.', 'Popped leeches give back 40% more.', 'Popping a leech fills 15% of the Arterial Spray bar.'], ZIT_FX = ['Zits pay double.', 'Zits ripen twice as fast.', 'Zits pay double again.'];
+const PULSE_FX = ['A racing pulse makes pokes seven times as strong, not five.', 'Arterial Spray lasts 5 seconds longer.', 'Gary’s pulse calms down half as fast.', 'The Arterial Spray bar fills 50% faster.'];
+/** {name, flavour, effect} by upgrade id, given the effect codes from `core.kinds`. */
+export const upgrades = K => [
+  ...TIERS.flatMap((row, b) => row.map(([name, flavour], t) => ({ name, flavour, b, k: K[b * 8 + t], effect: EFFECT[K[b * 8 + t]](BUILDINGS[b][1], BUILDINGS[K[160 + b]][1], t) }))),
+  ...[[CLICK, CLICK_FX], [CRIT, CRIT_FX], [CLOT, CLOT_FX], [LEECH, LEECH_FX], [ZIT, ZIT_FX], [PULSE, PULSE_FX]].flatMap(([l, fx]) => l.map(([name, flavour], i) => ({ name, flavour, effect: fx[i] }))),
+  ...TYPES.map(([name, flavour], i) => { const p = bonus(i), f = K[210 + i], n = j => BUILDINGS[f + j][1]; return { name, flavour, effect: [`All bleeding +${p}%.`, `All bleeding up to +${p * 3}% as Gary’s pulse climbs.`, `All bleeding +${p * 2}% while Gary’s pulse is at rest.`, `All bleeding +${p / 2}% for every leech on Gary.`, `${n(0)}, ${n(1)}, ${n(2)} and ${n(3)} bleed ${p * 6}% more.`][K[180 + i]] }; }),
 ];
 
 /** What you have filled so far. */

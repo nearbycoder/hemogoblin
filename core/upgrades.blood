@@ -1,0 +1,219 @@
+/// What the 222 upgrades do. Each building has its own mix of eight, so no two shelves play the same.
+/// `web/js/content.js` turns these codes into sentences; it reads them through `hg_kinds`.
+namespace hg
+
+pub const DOUBLE: u8 = 0 // twice as much, or three times from the fifth tier up
+pub const SWARM: u8 = 1 // +1% for every one you own
+pub const FRIEND: u8 = 2 // +1% for every one of its partner building
+pub const POKE: u8 = 3 // every poke also squeezes out a tenth of a second of these
+pub const ARTERY: u8 = 4 // hitting an artery pays two seconds of these
+pub const HEAT: u8 = 5 // up to four times as much as the pulse climbs
+pub const QUIET: u8 = 6 // two and a half times as much while the pulse is at rest
+pub const SPRAY: u8 = 7 // eight times as much during Arterial Spray
+pub const LEECHY: u8 = 8 // +30% for every leech attached
+pub const ERUPT: u8 = 9 // goes off about once a minute, for a minute's worth
+pub const PUS: u8 = 10 // popping a zit pays three minutes of these
+pub const GOLD: u8 = 11 // grabbing a clot pays three minutes of these
+pub const SCABBY: u8 = 12 // +1% for every trophy
+pub const HOARD: u8 = 13 // +1% for every upgrade owned
+pub const BONY: u8 = 14 // +15% for every marrow graft
+pub const NIGHT: u8 = 15 // twice as much while the game is closed
+pub const CHEAP: u8 = 16 // half price
+pub const MORALE: u8 = 17 // everything +10%
+
+pub const TIER_KIND: [u8; 160] = [
+    DOUBLE, POKE, HEAT, SWARM, ARTERY, DOUBLE, ERUPT, HOARD, // Leaky Syringe
+    DOUBLE, FRIEND, SWARM, QUIET, MORALE, DOUBLE, POKE, ERUPT, // Mosquito Intern
+    DOUBLE, LEECHY, ARTERY, ERUPT, FRIEND, DOUBLE, HOARD, CHEAP, // Papercut Clerk
+    DOUBLE, ARTERY, POKE, SPRAY, SWARM, SCABBY, ERUPT, DOUBLE, // Nosebleed Kid
+    LEECHY, NIGHT, FRIEND, DOUBLE, PUS, SWARM, HOARD, SCABBY, // Leech Daycare
+    DOUBLE, CHEAP, SWARM, POKE, QUIET, NIGHT, MORALE, GOLD, // Blood Bank
+    DOUBLE, HEAT, ARTERY, NIGHT, ERUPT, FRIEND, DOUBLE, BONY, // Vampire Dentist
+    DOUBLE, FRIEND, QUIET, ERUPT, LEECHY, SWARM, DOUBLE, HEAT, // Organ Juicer
+    POKE, ERUPT, DOUBLE, FRIEND, SCABBY, PUS, GOLD, DOUBLE, // Scab Mine
+    FRIEND, SPRAY, DOUBLE, ARTERY, HEAT, DOUBLE, SWARM, MORALE, // Clown Hospital
+    DOUBLE, NIGHT, CHEAP, ERUPT, QUIET, GOLD, SPRAY, DOUBLE, // Meat Volcano
+    DOUBLE, QUIET, SWARM, HEAT, FRIEND, POKE, MORALE, ERUPT, // Haunted Elevator
+    CHEAP, POKE, DOUBLE, PUS, ARTERY, GOLD, NIGHT, SWARM, // Kidney Vendor
+    DOUBLE, FRIEND, SPRAY, HEAT, ARTERY, HOARD, LEECHY, DOUBLE, // Werewolf Wax Salon
+    PUS, QUIET, DOUBLE, ERUPT, GOLD, DOUBLE, FRIEND, BONY, // Blood Moon
+    DOUBLE, SWARM, MORALE, GOLD, NIGHT, HEAT, HOARD, POKE, // Gary Cloning Vat
+    CHEAP, GOLD, FRIEND, HEAT, LEECHY, DOUBLE, SCABBY, BONY, // Interstate Vein
+    ARTERY, FRIEND, HOARD, QUIET, DOUBLE, SPRAY, ERUPT, DOUBLE, // The Bloodchain
+    DOUBLE, PUS, ERUPT, LEECHY, DOUBLE, MORALE, BONY, SPRAY, // Elder God's Nostril
+    DOUBLE, ARTERY, SCABBY, HEAT, QUIET, SWARM, BONY, DOUBLE, // The Big Bleed
+]
+/// Whose company each building enjoys.
+pub const PARTNER: [u64; 20] = [
+    1, 0, 1, 2, 2, 4, 3, 6, 7, 3, 9, 10, 7, 14, 13, 12, 15, 8, 3, 18,
+]
+
+// Blood types: A more of everything, P with the pulse, R at rest, L per leech, T four buildings in particular.
+pub const ALL: u8 = 0
+pub const RACING: u8 = 1
+pub const RESTING: u8 = 2
+pub const SUCKED: u8 = 3
+pub const FOUR: u8 = 4
+pub const TYPE_KIND: [u8; 30] = [
+    ALL, FOUR, RACING, RESTING, FOUR, ALL, SUCKED, RACING, ALL, FOUR,
+    RESTING, ALL, FOUR, RACING, SUCKED, FOUR, ALL, RESTING, FOUR, ALL,
+    RACING, FOUR, ALL, RESTING, SUCKED, FOUR, ALL, RACING, FOUR, ALL,
+]
+/// The first of the four buildings a `FOUR` type feeds.
+pub fn type_four(i: u64) -> u64 {
+    let n: u64 = 0
+    for k in 0..i { if TYPE_KIND[k] == FOUR { n += 1 } }
+    n % 5 * 4
+}
+
+/// Everything about the current build that does not change from second to second.
+pub struct Build {
+    base: [f64; 20] // drops per second from all copies of a building
+    cut: [f64; 20] // price factor
+    heat: [u8; 20]
+    quiet: [u8; 20]
+    spray: [u8; 20]
+    leech: [u8; 20]
+    boom: [u8; 20]
+    steady: f64
+    racing: f64
+    resting: f64
+    sucked: f64
+    poke: f64
+    artery: f64
+    pus: f64
+    gold: f64
+    night: f64
+}
+pub fn Build.new() -> Build {
+    Build {
+        base: [0.0; 20], cut: [1.0; 20], heat: [0; 20], quiet: [0; 20], spray: [0; 20]
+        leech: [0; 20], boom: [0; 20], steady: 1.0, racing: 0.0, resting: 0.0, sucked: 0.0
+        poke: 0.0, artery: 0.0, pus: 0.0, gold: 0.0, night: 0.0
+    }
+}
+
+/// Drops per second from one building of kind `b`, before anything that depends on the moment.
+pub fn Game.each(g: Game, b: u64) -> f64 {
+    let m = g.tab.rate[b]
+    for t in 0..TIERS {
+        if g.ups[b * TIERS + t] != 1 { continue }
+        let k = TIER_KIND[b * TIERS + t]
+        if k == DOUBLE { m *= if t < 4 { 2.0 } else { 3.0 } }
+        if k == SWARM { m *= 1.0 + 0.01 * g.own[b] }
+        if k == FRIEND { m *= 1.0 + 0.01 * g.own[PARTNER[b]] }
+        if k == SCABBY { m *= 1.0 + 0.01 * g.scabs() }
+        if k == HOARD { m *= 1.0 + 0.01 * g.count(0, NU) }
+        if k == BONY { m *= 1.0 + 0.15 * g.grafts() }
+    }
+    for i in 0..30 {
+        if g.ups[U_TYPE + i] == 1 && TYPE_KIND[i] == FOUR {
+            let f = type_four(i)
+            if b >= f && b < f + 4 { m *= 1.0 + type_bonus(i) * 6.0 }
+        }
+    }
+    m
+}
+
+pub fn Game.rebuild(mut g: Game) {
+    let k = Build.new()
+    k.steady = g.steady()
+    for i in 0..30 {
+        if g.ups[U_TYPE + i] != 1 { continue }
+        if TYPE_KIND[i] == RACING { k.racing += type_bonus(i) * 3.0 }
+        if TYPE_KIND[i] == RESTING { k.resting += type_bonus(i) * 2.0 }
+        if TYPE_KIND[i] == SUCKED { k.sucked += type_bonus(i) * 0.5 }
+    }
+    for b in 0..NB {
+        let x = g.own[b] * g.each(b)
+        k.base[b] = x
+        let out = x * k.steady
+        let night = out
+        for t in 0..TIERS {
+            if g.ups[b * TIERS + t] != 1 { continue }
+            let q = TIER_KIND[b * TIERS + t]
+            if q == HEAT { k.heat[b] = 1 }
+            if q == QUIET { k.quiet[b] = 1 }
+            if q == SPRAY { k.spray[b] = 1 }
+            if q == LEECHY { k.leech[b] = 1 }
+            if q == ERUPT { k.boom[b] = 1 }
+            if q == CHEAP { k.cut[b] = 0.5 }
+            if q == POKE { k.poke += out * 0.1 }
+            if q == ARTERY { k.artery += out * 2.0 }
+            if q == PUS { k.pus += out * 180.0 }
+            if q == GOLD { k.gold += out * 180.0 }
+            if q == NIGHT { night *= 2.0 }
+        }
+        k.night += night
+    }
+    g.build = k
+}
+
+/// Total bleeding this second.
+pub fn Game.flow(g: Game) -> f64 {
+    let hot = 1.0 + 3.0 * g.heat
+    let rest = g.heat <= 0.0
+    let suck = 1.0 + 0.3 * g.leech_n()
+    let sum: f64 = 0.0
+    for b in 0..NB {
+        let x = g.build.base[b]
+        if x <= 0.0 { continue }
+        if g.build.heat[b] == 1 { x *= hot }
+        if g.build.quiet[b] == 1 && rest { x *= 2.5 }
+        if g.build.spray[b] == 1 && g.fever > 0.0 { x *= 8.0 }
+        if g.build.leech[b] == 1 { x *= suck }
+        sum += x
+    }
+    let m = g.build.steady * (1.0 + g.build.racing * g.heat) * (1.0 + g.build.sucked * g.leech_n())
+    if rest { m *= 1.0 + g.build.resting }
+    if g.fever > 0.0 { m *= 3.0 }
+    if g.frenzy > 0.0 { m *= 7.0 }
+    sum * m
+}
+
+test "every building has eight upgrades that are not eight of the same thing" {
+    for b in 0..NB {
+        let kinds: [u32; 18] = [0; 18]
+        for t in 0..TIERS { kinds[TIER_KIND[b * TIERS + t].to_u64()] += 1 }
+        assert kinds[DOUBLE.to_u64()] <= 3
+        for k in 1..18 { assert kinds[k] <= 1 }
+        assert PARTNER[b] < NB
+        assert PARTNER[b] != b
+    }
+}
+test "every upgrade is worth having" {
+    for u in 0..U_CLICK {
+        let g = Game.new(5)
+        // alone with its partner, or the Big Bleed drowns out the syringes
+        g.own[u / TIERS] = 50.0
+        g.own[PARTNER[u / TIERS]] = 50.0
+        g.marrow[0] = 1
+        g.trophy[3] = 1
+        g.refresh()
+        let raw = g.raw
+        let night = g.build.night
+        let price = g.price(u / TIERS, 1.0)
+        let poke = g.poke()
+        g.ups[u] = 1
+        g.refresh()
+        let live = g.build
+        let any = live.heat[u / TIERS] + live.quiet[u / TIERS] + live.spray[u / TIERS] + live.leech[u / TIERS] + live.boom[u / TIERS]
+        let paid = live.artery + live.pus + live.gold
+        let solo = g.each(u / TIERS) * g.build.steady > 0.0 && g.raw > raw
+        assert solo || g.build.night > night || g.price(u / TIERS, 1.0) < price || g.poke() > poke || any > 0 || paid > 0.0
+    }
+}
+test "a volcano erupts" {
+    let g = Game.new(5)
+    g.own[10] = 100.0
+    g.ups[83] = 1
+    g.refresh()
+    let n: u64 = 0
+    for _ in 0..600 {
+        g.tick(0.5)
+        for i in 0..g.ev.len() / 3 { if g.ev[i * 3] == EV_ERUPT { n += 1 } }
+        g.ev.clear()
+    }
+    assert n >= 3
+    assert n <= 8
+}

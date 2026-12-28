@@ -119,6 +119,19 @@ pub fn hg_prices(mut o: [f64]) -> u32 {
     for i in 0..20 { o[NB + NU + NM + i] = FILL[i] }
     (NB + NU + NM + 20).to_u32()
 }
+/// What each upgrade does: a code per building tier, each building's partner, a code per blood type, and
+/// the first building each blood type feeds.
+@export("hg_kinds")
+pub fn hg_kinds(mut o: [u8]) -> u32 {
+    if o.len() < 240 { return 0 }
+    for i in 0..160 { o[i] = TIER_KIND[i] }
+    for b in 0..NB { o[160 + b] = PARTNER[b].to_u8() }
+    for i in 0..30 {
+        o[180 + i] = TYPE_KIND[i]
+        o[210 + i] = type_four(i).to_u8()
+    }
+    240
+}
 /// How far along trophy `t` is, 0..1.
 @export("hg_goal")
 pub fn hg_goal(h: u64, t: u32) -> f64 {
@@ -179,3 +192,15 @@ pub fn hg_gore_step(h: u64, dt: f32, mut drops: [f32], mut pool: [f32]) -> u32 {
     o.plops -= p
     o.write(mut drops) | (p.to_u32() << 16)
 }
+
+// ---- sculpture ----
+
+/// Mesh model `m` into `v` and `ix`. Returns vertices | indices << 32, or 0 if they do not fit.
+@export("hg_sculpt")
+pub fn hg_sculpt(m: u32, coarse: f32, mut v: [f32], mut ix: [u32]) -> u64 {
+    let (a, b) = sculpt(m, coarse, mut v, mut ix)
+    a | (b << 32)
+}
+/// How far Gary's front sticks out at `(x, y)`, in heart units, so the host can glue things to him.
+@export("hg_face")
+pub fn hg_face(x: f32, y: f32) -> f32 { face_z(x.max(-1.2).min(1.2), y.max(-1.2).min(1.2)) }

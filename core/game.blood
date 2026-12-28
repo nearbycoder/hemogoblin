@@ -19,6 +19,8 @@ pub const EV_DRAIN: f64 = 14.0
 pub const EV_WIN: f64 = 15.0
 pub const EV_AUTOBUY: f64 = 16.0
 pub const EV_NURSE: f64 = 17.0
+pub const EV_ERUPT: f64 = 18.0
+pub const EV_ORBIT: f64 = 19.0
 
 pub const MAX_LEECH: u64 = 8
 /// Pokes it takes to pop a zit.
@@ -72,6 +74,8 @@ pub struct Game {
     raw: f64
     dirty: bool
     tab: Prices
+    build: Build
+    boom_in: [f64; 20]
 }
 
 pub fn Game.new(seed: u32) -> Game {
@@ -84,6 +88,7 @@ pub fn Game.new(seed: u32) -> Game {
         clot_in: 45.0, clot_left: 0.0, zit_in: 70.0, zit_age: -1.0, zit_hp: 0
         belly: [-1.0; 8], nurse: 0.0, igor_in: 1.0, look: 0.0, filled: 0, budget: 6.0
         rng: Rng.of(seed), ev: [], rate: 0.0, raw: 0.0, dirty: true, tab: Prices.new()
+        build: Build.new(), boom_in: [30.0; 20]
     }
     g.refresh()
     g
@@ -109,7 +114,12 @@ pub fn Game.scabs(g: Game) -> f64 {
     for i in 0..NA { if g.trophy[i] == 1 { n += 1.0 } }
     n
 }
-fn Game.leech_n(g: Game) -> f64 {
+pub fn Game.grafts(g: Game) -> f64 {
+    let n: f64 = 0.0
+    for i in 0..NM { if g.marrow[i] == 1 { n += 1.0 } }
+    n
+}
+pub fn Game.leech_n(g: Game) -> f64 {
     let n: f64 = 0.0
     for i in 0..MAX_LEECH { if g.belly[i] >= 0.0 { n += 1.0 } }
     n
@@ -119,7 +129,10 @@ pub fn Game.leech_slots(g: Game) -> u64 { if g.bone(8) { 8 } else { 5 } }
 /// Production multiplier that does not depend on what is happening this second.
 pub fn Game.steady(g: Game) -> f64 {
     let m: f64 = 1.0
-    for i in U_TYPE..NU { if g.ups[i] == 1 { m *= type_bonus(i - U_TYPE) } }
+    for i in 0..30 {
+        if g.ups[U_TYPE + i] == 1 && TYPE_KIND[i] == ALL { m *= 1.0 + type_bonus(i) }
+    }
+    for u in 0..U_CLICK { if g.ups[u] == 1 && TIER_KIND[u] == MORALE { m *= 1.1 } }
     m *= 1.0 + g.scabs() * (if g.bone(9) { 0.015 } else { 0.01 })
     m *= 1.0 + g.iron_all * (if g.bone(21) { 0.02 } else { 0.01 })
     if g.bone(6) { m *= 2.0 }
@@ -128,26 +141,17 @@ pub fn Game.steady(g: Game) -> f64 {
     m
 }
 
-/// Drops per second from one building of kind `b`, upgrades and steady bonuses included.
-pub fn Game.each(g: Game, b: u64) -> f64 {
-    let m = g.tab.rate[b]
-    for t in 0..TIERS { if g.ups[b * TIERS + t] == 1 { m *= 2.0 } }
-    m
-}
-
 pub fn Game.refresh(mut g: Game) {
+    g.rebuild()
     let sum: f64 = 0.0
-    for b in 0..NB { sum += g.own[b] * g.each(b) }
-    g.raw = sum * g.steady()
+    for b in 0..NB { sum += g.build.base[b] }
+    g.raw = sum * g.build.steady
     g.dirty = false
     g.retime()
 }
-/// Apply the temporary multipliers.
+/// Apply whatever is going on right now.
 fn Game.retime(mut g: Game) {
-    let m: f64 = 1.0
-    if g.fever > 0.0 { m *= 3.0 }
-    if g.frenzy > 0.0 { m *= 7.0 }
-    g.rate = g.raw * m
+    g.rate = g.flow()
     if g.rate > g.best { g.best = g.rate }
 }
 
@@ -167,12 +171,12 @@ pub fn Game.discount(g: Game) -> f64 {
 }
 /// Price of `n` more of building `b`.
 pub fn Game.price(g: Game, b: u64, n: f64) -> f64 {
-    let first = g.tab.cost[b] * GROWTH.pow(g.own[b]) * g.discount()
+    let first = g.tab.cost[b] * GROWTH.pow(g.own[b]) * g.discount() * g.build.cut[b]
     (first * (GROWTH.pow(n) - 1.0) / (GROWTH - 1.0)).ceil()
 }
 /// The most of building `b` the bank can pay for.
 pub fn Game.afford(g: Game, b: u64) -> f64 {
-    let first = g.tab.cost[b] * GROWTH.pow(g.own[b]) * g.discount()
+    let first = g.tab.cost[b] * GROWTH.pow(g.own[b]) * g.discount() * g.build.cut[b]
     let n = ((g.bank * (GROWTH - 1.0) / first + 1.0).ln() / GROWTH.ln()).floor()
     let k = n.max(0.0).min(1000.0)
     if k > 0.0 && g.price(b, k) > g.bank { k -= 1.0 }
@@ -210,17 +214,32 @@ pub fn Game.upgrade(mut g: Game, u: u64) -> bool {
 
 /// Blood from one ordinary poke.
 pub fn Game.poke(g: Game) -> f64 {
-    let n = g.count(U_CLICK, U_CRIT)
-    let flat = (2.0f64).pow(n)
-    let x = flat + g.rate * 0.01 * n
-    x *= 1.0 + g.heat * (4.0 + g.count(U_PULSE, U_TYPE))
-    if g.fever > 0.0 { x *= 3.0 }
+    let flat: f64 = 1.0
+    if g.has(U_CLICK) { flat *= 2.0 }
+    if g.has(U_CLICK + 2) { flat *= 3.0 }
+    if g.has(U_CLICK + 4) { flat *= 4.0 }
+    let share: f64 = 0.0
+    if g.has(U_CLICK + 1) { share += 0.01 }
+    if g.has(U_CLICK + 3) { share += 0.02 }
+    if g.has(U_CLICK + 8) { share += 0.03 }
+    if g.has(U_CLICK + 11) { share += 0.05 }
+    let x = flat + g.rate * share + g.build.poke
+    x *= 1.0 + g.heat * (if g.has(U_PULSE) { 6.0 } else { 4.0 })
+    if g.fever > 0.0 { x *= if g.has(U_CLICK + 9) { 6.0 } else { 3.0 } }
     if g.clickfest > 0.0 { x *= 33.0 }
     if g.bone(2) { x *= 2.0 }
     x
 }
-fn Game.crit_chance(g: Game) -> f64 { 0.04 + 0.02 * g.count(U_CRIT, U_CLOT) }
-fn Game.crit_power(g: Game) -> f64 { if g.bone(20) { 20.0 } else { 10.0 } }
+fn Game.crit_chance(g: Game) -> f64 {
+    0.04 + (if g.has(U_CRIT) { 0.03 } else { 0.0 }) + (if g.has(U_CRIT + 2) { 0.05 } else { 0.0 })
+}
+fn Game.crit_power(g: Game) -> f64 {
+    let k: f64 = 10.0
+    if g.has(U_CLICK + 7) { k += 5.0 }
+    if g.has(U_CRIT + 1) { k += 5.0 }
+    if g.has(U_CRIT + 3) { k += 10.0 }
+    if g.bone(20) { k * 2.0 } else { k }
+}
 
 /// One click by a real finger. Returns the drops gained; 0 when clicking faster than is anatomically
 /// possible.
@@ -229,9 +248,17 @@ pub fn Game.click(mut g: Game) -> f64 {
     g.budget -= 1.0
     let x = g.poke()
     g.clicks += 1.0
+    // both hands: every fifth poke lands five times. The forehead: every twentieth, twenty times.
+    if g.has(U_CLICK + 5) && g.clicks % 5.0 == 0.0 { x *= 5.0 }
+    if g.has(U_CLICK + 6) && g.clicks % 20.0 == 0.0 { x *= 20.0 }
+    if g.has(U_CLICK + 10) && g.clicks % 100.0 == 0.0 {
+        let o = g.raw * 60.0
+        x += o
+        g.tell(EV_ORBIT, o, 0.0)
+    }
     g.heat = (g.heat + 0.022).min(1.0)
     if g.fever <= 0.0 {
-        g.rage += 0.006 + 0.004 * g.heat
+        g.rage += (0.006 + 0.004 * g.heat) * (if g.has(U_PULSE + 3) { 1.5 } else { 1.0 })
         if g.rage >= 1.0 {
             g.rage = 0.0
             g.fever = g.fever_len()
@@ -241,7 +268,7 @@ pub fn Game.click(mut g: Game) -> f64 {
         }
     }
     if g.rng.f() < g.crit_chance() {
-        x *= g.crit_power()
+        x = x * g.crit_power() + g.build.artery
         g.crits += 1.0
         g.tell(EV_CRIT, x, 0.0)
     }
@@ -249,20 +276,21 @@ pub fn Game.click(mut g: Game) -> f64 {
     x
 }
 pub fn Game.fever_len(g: Game) -> f64 {
-    10.0 + (if g.bone(11) { 6.0 } else { 0.0 }) + 1.5 * g.count(U_PULSE, U_TYPE)
+    10.0 + (if g.bone(11) { 6.0 } else { 0.0 }) + (if g.has(U_PULSE + 1) { 5.0 } else { 0.0 })
 }
 
 // ---- golden clots ----
 
 fn Game.clot_wait(mut g: Game) -> f64 {
     let k: f64 = 1.0
-    for i in U_CLOT..U_CLOT + 3 { if g.ups[i] == 1 { k *= 0.75 } }
+    if g.has(U_CLOT) { k *= 0.75 }
+    if g.has(U_CLOT + 2) { k *= 0.7 }
     if g.bone(5) { k *= 0.85 }
     g.rng.range(95.0, 240.0) * k
 }
 fn Game.clot_time(g: Game) -> f64 {
     let k: f64 = 1.0
-    for i in U_CLOT + 3..U_LEECH { if g.ups[i] == 1 { k *= 1.25 } }
+    if g.has(U_CLOT + 3) { k *= 1.5 }
     if g.bone(14) { k *= 1.5 }
     k
 }
@@ -271,6 +299,9 @@ pub fn Game.grab(mut g: Game) -> bool {
     if g.clot_left <= 0.0 { return false }
     g.clot_left = 0.0
     g.clots += 1.0
+    if g.build.gold > 0.0 { g.gain(g.build.gold) }
+    // one in five has a twin
+    if g.has(U_CLOT + 5) && g.rng.f() < 0.2 { g.clot_in = 2.0 }
     let r = g.rng.f()
     if r < 0.45 {
         g.frenzy = 60.0 * g.clot_time()
@@ -278,6 +309,7 @@ pub fn Game.grab(mut g: Game) -> bool {
         g.tell(EV_CLOT_GET, 0.0, g.frenzy)
     } else if r < 0.85 {
         let x = (g.bank * 0.15).min(g.rate * 900.0) + g.poke() * 5.0 + 13.0
+        if g.has(U_CLOT + 4) { x *= 2.0 }
         g.gain(x)
         g.tell(EV_CLOT_GET, 1.0, x)
     } else if r < 0.97 {
@@ -294,13 +326,15 @@ pub fn Game.grab(mut g: Game) -> bool {
 // ---- leeches ----
 
 /// What a leech gives back for every drop it drank.
-fn Game.leech_yield(g: Game) -> f64 { 1.2 + 0.2 * g.count(U_LEECH, U_ZIT) }
+fn Game.leech_yield(g: Game) -> f64 { if g.has(U_LEECH + 1) { 1.6 } else { 1.2 } }
 pub fn Game.pop_leech(mut g: Game, i: u64) -> bool {
     if i >= MAX_LEECH || g.belly[i] < 0.0 { return false }
     let x = g.belly[i] * g.leech_yield()
     g.belly[i] = -1.0
     g.leeches += 1.0
+    if g.has(U_LEECH + 2) && g.fever <= 0.0 { g.rage = (g.rage + 0.15).min(0.99) }
     g.gain(x)
+    g.retime()
     g.tell(EV_LEECH_POP, i.to_f64(), x)
     true
 }
@@ -309,7 +343,7 @@ pub fn Game.pop_leech(mut g: Game, i: u64) -> bool {
 
 /// 0 when there is none, then 0..1 as it ripens.
 pub fn Game.zit_ripe(g: Game) -> f64 {
-    if g.zit_age < 0.0 { 0.0 } else { ((g.zit_age + 4.0) / 34.0).min(1.0) }
+    if g.zit_age < 0.0 { 0.0 } else { ((g.zit_age * (if g.has(U_ZIT + 1) { 2.0 } else { 1.0 }) + 4.0) / 34.0).min(1.0) }
 }
 pub fn Game.squeeze(mut g: Game) -> bool {
     if g.zit_age < 0.0 { return false }
@@ -318,10 +352,11 @@ pub fn Game.squeeze(mut g: Game) -> bool {
         g.tell(EV_ZIT_HIT, g.zit_hp.to_f64(), 0.0)
         return true
     }
-    let k = 1.0 + g.count(U_ZIT, U_PULSE)
+    let k: f64 = if g.has(U_ZIT) { 2.0 } else { 1.0 }
+    if g.has(U_ZIT + 2) { k *= 2.0 }
     if g.bone(17) { k *= 3.0 }
     let ripe = g.zit_ripe()
-    let x = (g.raw * 150.0 * ripe * ripe + g.poke() * 8.0 + 5.0) * k
+    let x = (g.raw * 150.0 * ripe * ripe + g.poke() * 8.0 + 5.0) * k + g.build.pus * ripe
     g.zit_age = -1.0
     g.zits += 1.0
     g.zit_in = g.rng.range(80.0, 200.0)
@@ -405,7 +440,6 @@ pub fn Game.tick(mut g: Game, dt_raw: f64) {
     }
     g.gain(g.rate * dt - drunk)
 
-    let was = g.fever > 0.0 || g.frenzy > 0.0
     if g.fever > 0.0 {
         g.fever -= dt
         if g.fever <= 0.0 {
@@ -415,8 +449,9 @@ pub fn Game.tick(mut g: Game, dt_raw: f64) {
     }
     g.frenzy = (g.frenzy - dt).max(0.0)
     g.clickfest = (g.clickfest - dt).max(0.0)
-    if was { g.retime() }
-    g.heat = (g.heat - dt * (0.05 + 0.07 * g.heat)).max(0.0)
+    let cool: f64 = if g.has(U_PULSE + 2) { 0.5 } else { 1.0 }
+    g.heat = (g.heat - dt * (0.05 + 0.07 * g.heat) * cool).max(0.0)
+    g.retime()
     if g.heat <= 0.0 { g.rage = (g.rage - dt * 0.01).max(0.0) }
 
     // the night nurse
@@ -443,8 +478,22 @@ pub fn Game.tick(mut g: Game, dt_raw: f64) {
         g.clot_in -= dt
         if g.clot_in <= 0.0 {
             g.clot_in = g.clot_wait()
-            g.clot_left = 13.0
+            g.clot_left = if g.has(U_CLOT + 1) { 26.0 } else { 13.0 }
             g.tell(EV_CLOT_SPAWN, 0.0, 0.0)
+        }
+    }
+
+    // eruptions
+    for b in 0..NB {
+        if g.build.boom[b] != 1 { continue }
+        g.boom_in[b] -= dt
+        if g.boom_in[b] <= 0.0 {
+            g.boom_in[b] = g.rng.range(50.0, 80.0)
+            let x = g.build.base[b] * g.build.steady * 60.0
+            if x > 0.0 {
+                g.gain(x)
+                g.tell(EV_ERUPT, b.to_f64(), x)
+            }
         }
     }
 
@@ -461,7 +510,7 @@ pub fn Game.tick(mut g: Game, dt_raw: f64) {
     // leeches find a warm spot
     if g.run > 1e6 {
         for i in 0..g.leech_slots() {
-            if g.belly[i] < 0.0 && g.rng.f() < dt / 420.0 {
+            if g.belly[i] < 0.0 && g.rng.f() < dt / (if g.has(U_LEECH) { 210.0 } else { 420.0 }) {
                 g.belly[i] = 0.0
                 g.tell(EV_LEECH_ON, i.to_f64(), 0.0)
             }
@@ -516,7 +565,7 @@ pub fn Game.away_terms(g: Game) -> (f64, f64) {
 pub fn Game.away(mut g: Game, secs: f64) -> f64 {
     if !(secs > 0.0) { return 0.0 }
     let (share, cap) = g.away_terms()
-    let x = g.raw * share * secs.min(cap)
+    let x = g.build.night * share * secs.min(cap)
     g.gain(x)
     x
 }

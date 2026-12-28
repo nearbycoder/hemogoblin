@@ -1,4 +1,5 @@
 // Every icon in the game, drawn by hand in SVG. K is the outline, everything else is a mess.
+import { EMBLEMS } from './emblems.js';
 const K = '#1d0b12';
 const eye = (x, y, r = 4, dx = 0, dy = 0) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff"/><circle cx="${x + dx}" cy="${y + dy}" r="${r * .42}" fill="${K}" stroke="none"/>`;
 const drip = (x, y, h = 8, c = '#c8102e') => `<path d="M${x - 2.5} ${y}v${h}a2.5 2.5 0 0 0 5 0v-${h}z" fill="${c}" stroke="none"/>`;
@@ -59,9 +60,12 @@ const U = {
   trophy: `<path d="M16 6h32v16q0 16-16 16T16 22z" fill="#ffc93c"/><path d="M16 10H6q0 14 12 16M48 10h10q0 14-12 16" fill="none"/><path d="M28 38h8v8h-8zM18 46h28v12H18z" fill="#ffc93c"/>${eye(26, 19, 4)}${eye(38, 19, 4)}<path d="M28 28q4 3 8 0"/>`,
   gear: `<path d="m27 4h10l2 8 7 3 7-4 7 7-4 7 3 7 1 9-8 2-3 7 4 7-7 7-7-4-7 3-2 1H27l-2-8-7-3-7 4-7-7 4-7-3-7-1-9 8-2 3-7-4-7 7-7 7 4 7-3z" fill="#8fa3a8" transform="scale(.94) translate(2 0)"/><circle cx="32" cy="33" r="10" fill="#fff"/><circle cx="33" cy="33" r="4.5" fill="${K}"/>`,
 };
-const wrap = s => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -2 68 68" width="68" height="68" fill="none" stroke="${K}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">${s}</svg>`;
+// Every icon is lit from the top left: brightness becomes height, height becomes highlights and shade.
+const WET = `<filter id="wet" x="-6%" y="-6%" width="112%" height="118%" color-interpolation-filters="sRGB"><feColorMatrix in="SourceGraphic" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1.6 1.3 1.1 0 -.18" result="h0"/><feComposite in="h0" in2="SourceAlpha" operator="in" result="h1"/><feGaussianBlur in="h1" stdDeviation="1.5" result="h"/><feDiffuseLighting in="h" surfaceScale="5.5" diffuseConstant="1.42" lighting-color="#fff" result="d"><feDistantLight azimuth="232" elevation="52"/></feDiffuseLighting><feComposite in="SourceGraphic" in2="d" operator="arithmetic" k1=".92" k2=".26" result="m"/><feSpecularLighting in="h" surfaceScale="6" specularConstant=".85" specularExponent="26" lighting-color="#fff" result="s"><feDistantLight azimuth="232" elevation="46"/></feSpecularLighting><feComposite in="m" in2="s" operator="arithmetic" k2="1" k3=".8" result="q"/><feComposite in="q" in2="SourceAlpha" operator="in" result="z"/><feDropShadow in="z" dx=".6" dy="1.8" stdDeviation="1.1" flood-color="#1d0b12" flood-opacity=".45"/></filter>`;
+if (typeof document !== 'undefined') document.body.insertAdjacentHTML('beforeend', `<svg width="0" height="0" style="position:absolute" aria-hidden="true">${WET}</svg>`);
+const wrap = s => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -2 68 68" width="68" height="68" fill="none" stroke="${K}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"><g filter="url(#wet)">${s}</g></svg>`;
 export const buildingSvg = b => wrap(B[b]);
 export const uiSvg = (name, h) => wrap(name === 'type' ? U.type(h) : U[name]);
-export const upgradeSvg = u => u.b !== undefined ? buildingSvg(u.b) : uiSvg(u.icon, u.hue);
-export const dataUrl = svg => 'data:image/svg+xml,' + encodeURIComponent(svg);
+export const upgradeSvg = u => wrap(EMBLEMS[u]);
+export const dataUrl = svg => 'data:image/svg+xml,' + encodeURIComponent(svg.replace('<g filter', WET + '<g filter').replace('width="68" height="68"', 'width="136" height="136"'));
 export const NICONS = B.length;

@@ -23,17 +23,18 @@ try {
   if (process.env.PART !== 'site') {
   await cmd('Page.navigate', { url: base + '/play/' }); await until('!!window.hg && !document.querySelector("#start").disabled', 'the game to load'); await shot('title.png');
   await clickOn('#start'); await until('document.querySelector("#title").hidden', 'the title to slide off'); ok(await ev('hg.audio.ctx?.state==="running"'), 'sound starts on the first click');
-  const gary = await ev('[hg.stage.gx*hg.stage.k, (hg.stage.gy+60)*hg.stage.k]'); for (let i = 0; i < 40; i++) { await click(gary[0] + (i % 7 - 3) * 14, gary[1] + (i % 5) * 9); await sleep(45); }
-  ok(await ev('hg.s.clicks>=30 && hg.s.life>=30'), 'forty clicks bleed Gary'); await shot('poke.png');
+  console.log('   3D at', await ev(`new Promise(y=>{let n=0,t=performance.now();const f=()=>++n>5?y((5000/(performance.now()-t)).toFixed(1)):requestAnimationFrame(f);f()})`), 'frames a second'); await until('hg.stage.pace<.09', 'a playable frame rate, in 3D or flat', 60000); ok(true, 'it runs smoothly ' + await ev('hg.stage.gl?"in 3D":"in 2D, since there is no GPU here"'));
+  const gary = await ev('[hg.stage.gx*hg.stage.k, (hg.stage.gy+60)*hg.stage.k]'); for (let i = 0; i < 200 && (i < 40 || i % 10 || await ev('hg.s.clicks<30')); i++) { await click(gary[0] + (i % 7 - 3) * 14, gary[1] + (i % 5) * 9); await sleep(45); }
+  await until('hg.s.clicks>=30 && hg.s.life>=30', 'the clicks to count'); ok(true, 'clicks bleed Gary'); await shot('poke.png');
   await until('hg.s.bank>=15', 'enough for a syringe'); await clickOn('#shop-0'); ok(await ev('hg.core.shop(1)[0]===1 && hg.s.rate>0'), 'a syringe can be bought and it bleeds');
   await cmd('Input.dispatchKeyEvent', { type: 'keyDown', key: ' ', code: 'Space' }); // must not explode, whatever has focus
   for (const t of ['works', 'marrow', 'trophies', 'settings', 'shop']) { await clickOn('#tab-' + t); await sleep(120); ok(await ev(`!document.querySelector('#page-${t}').hidden`), `the ${t} tab opens`); }
   // A rich save goes in through the same door players use.
   const life = await ev('hg.s.life'); await ev('window.dispatchEvent(new Event("pagehide"))'); await cmd('Page.reload'); await until('!!window.hg && !document.querySelector("#start").disabled', 'the reload'); ok(await ev(`hg.s.life>=${life}`), 'progress survives a reload');
-  await clickOn('#start'); await until('document.querySelector("#title").hidden', 'the title to go');
+  await clickOn('#start'); await until('document.querySelector("#title").hidden', 'the title to go'); await until('hg.stage.pace<.09', 'a playable frame rate again', 60000);
   await ev(`(()=>{const s=hg.core.save();s[3]=s[4]=1e18;s[5]=1e19;for(let i=0;i<9;i++)s[20+i]=40;for(let i=0;i<5;i++)s[472+i]=1e14;hg.core.open(s)})()`); await sleep(300);
   await ev('hg.handle(2,0,0)'); await sleep(100); ok(await ev('!document.querySelector("#clot").hidden'), 'a golden clot floats in');
-  const leeches = await ev('hg.s.belly.filter(b=>b>=0).length'); const L = await ev('(()=>{const a=.35,[x,y]=hg.stage.fromBody(Math.cos(a)*1.3,Math.sin(a)*1.25);return[x*hg.stage.k,y*hg.stage.k]})()'); await click(...L); await sleep(150); ok(await ev(`hg.s.belly.filter(b=>b>=0).length<${leeches}`), 'a leech pops when poked'); await shot('leech.png');
+  const leeches = await ev('hg.s.belly.filter(b=>b>=0).length'); const L = await ev(`import('${base}/js/gary.js').then(({Gary})=>{const [u,v,a]=Gary.leechAt(hg.s.belly.findIndex(b=>b>=0)),[x,y]=hg.stage.fromBody(u+Math.cos(a)*.32,v+Math.sin(a)*.32);return[x*hg.stage.k,y*hg.stage.k]})`); await click(...L); await until(`hg.s.belly.filter(b=>b>=0).length<${leeches}`, 'the leech to pop'); ok(true, 'a leech pops when poked'); await shot('leech.png');
   await until('!document.querySelector("#plug").hidden', 'the plug'); await clickOn('#plug'); await sleep(200); await ev(`[...document.querySelectorAll('#dlg .go')].at(-1).click()`); await until('hg.s.drains===1', 'the drain', 9000); ok(await ev('hg.s.iron>0 && hg.core.shop(1)[0]===0'), 'pulling the plug trades everything for iron'); await until('document.querySelector("#flood").hidden', 'the flood to drain', 9000);
   await clickOn('#node-0'); await sleep(200); ok(await ev('hg.core.flags()[222+182]===2'), 'marrow can be grafted');
   await size(390, 844, true); await sleep(700); await clickOn('#tab-shop'); await sleep(200); ok(await ev('document.documentElement.scrollWidth<=390'), 'nothing hangs off the side of a phone'); await shot('phone.png');

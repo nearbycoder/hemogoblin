@@ -1,0 +1,522 @@
+/// Sculpting. Every character is a distance field, meshed here with surface nets when the page loads, with
+/// occlusion and flesh thickness baked into each vertex. y points down and z points at the player.
+namespace hg
+
+/// Floats per vertex: position, normal, colour, occlusion, thickness, material, gloss.
+pub const VERT: u64 = 13
+pub const MODELS: u32 = 10
+
+const FLESH: f32 = 0.0
+const PLAIN: f32 = 1.0
+const METAL: f32 = 2.0
+const GLOW: f32 = 3.0
+
+@derive(Copy)
+pub struct P3 { x: f32, y: f32, z: f32 }
+fn at(x: f32, y: f32, z: f32) -> P3 { P3 { x: x, y: y, z: z } }
+
+/// The lump being sculpted, as seen from one point.
+@derive(Copy)
+struct Clay {
+    p: P3
+    d: f32
+    /// Only mix paint when somebody will look at it.
+    paint: bool
+    r: f32
+    g: f32
+    b: f32
+    mat: f32
+    gloss: f32
+}
+fn sat(x: f32) -> f32 { x.max(0.0).min(1.0) }
+fn mix(a: f32, b: f32, t: f32) -> f32 { a + (b - a) * t }
+fn len(x: f32, y: f32, z: f32) -> f32 { (x * x + y * y + z * z).sqrt() }
+
+/// Merge a shape in, `k` wide at the seam. `ink` is 0xRRGGBB.
+fn Clay.add(mut c: Clay, d: f32, k: f32, ink: u32, mat: f32, gloss: f32) {
+    let h = if k > 0.0 { sat(0.5 + 0.5 * (c.d - d) / k) } else if d < c.d { 1.0 } else { 0.0 }
+    c.d = mix(c.d, d, h) - k * h * (1.0 - h)
+    if c.paint && h > 0.0 {
+        c.r = mix(c.r, (ink >> 16 & 255).to_f32() / 255.0, h)
+        c.g = mix(c.g, (ink >> 8 & 255).to_f32() / 255.0, h)
+        c.b = mix(c.b, (ink & 255).to_f32() / 255.0, h)
+        c.gloss = mix(c.gloss, gloss, h)
+        if h > 0.5 { c.mat = mat }
+    }
+}
+/// Carve a shape out and paint the hole.
+fn Clay.cut(mut c: Clay, d: f32, k: f32, ink: u32) {
+    let e = 0.0 - d
+    let h = if k > 0.0 { sat(0.5 - 0.5 * (c.d - e) / k) } else if e > c.d { 1.0 } else { 0.0 }
+    c.d = mix(c.d, e, h) + k * h * (1.0 - h)
+    if c.paint && h > 0.0 {
+        c.r = mix(c.r, (ink >> 16 & 255).to_f32() / 255.0, h)
+        c.g = mix(c.g, (ink >> 8 & 255).to_f32() / 255.0, h)
+        c.b = mix(c.b, (ink & 255).to_f32() / 255.0, h)
+    }
+}
+
+fn ball(p: P3, c: P3, r: f32) -> f32 { len(p.x - c.x, p.y - c.y, p.z - c.z) - r }
+fn egg(p: P3, c: P3, r: P3) -> f32 {
+    let x = p.x - c.x
+    let y = p.y - c.y
+    let z = p.z - c.z
+    let a = len(x / r.x, y / r.y, z / r.z)
+    let b = len(x / (r.x * r.x), y / (r.y * r.y), z / (r.z * r.z))
+    if b < 0.0001 { return 0.0 - r.x.min(r.y).min(r.z) }
+    a * (a - 1.0) / b
+}
+/// A sausage whose radius goes from `ra` to `rb`.
+fn rod(p: P3, a: P3, b: P3, ra: f32, rb: f32) -> f32 {
+    let ax = b.x - a.x
+    let ay = b.y - a.y
+    let az = b.z - a.z
+    let px = p.x - a.x
+    let py = p.y - a.y
+    let pz = p.z - a.z
+    let t = sat((px * ax + py * ay + pz * az) / (ax * ax + ay * ay + az * az))
+    len(px - ax * t, py - ay * t, pz - az * t) - mix(ra, rb, t)
+}
+/// An upright drum.
+fn drum(p: P3, c: P3, r: f32, h: f32, round: f32) -> f32 {
+    let x = p.x - c.x
+    let z = p.z - c.z
+    let a = (x * x + z * z).sqrt() - r + round
+    let b = (p.y - c.y).abs() - h + round
+    let u = a.max(0.0)
+    let v = b.max(0.0)
+    (u * u + v * v).sqrt() + a.max(b).min(0.0) - round
+}
+/// A pipe through four control points, in eight pieces.
+fn pipe(p: P3, a: P3, b: P3, c: P3, d: P3, ra: f32, rb: f32) -> f32 {
+    let best: f32 = 99.0
+    let q = a
+    for i in 1..9 {
+        let t = i.to_f32() * 0.125
+        let s = 1.0 - t
+        let (k0, k1, k2, k3) = (s * s * s, 3.0 * s * s * t, 3.0 * s * t * t, t * t * t)
+        let n = at(a.x * k0 + b.x * k1 + c.x * k2 + d.x * k3, a.y * k0 + b.y * k1 + c.y * k2 + d.y * k3, a.z * k0 + b.z * k1 + c.z * k2 + d.z * k3)
+        best = best.min(rod(p, q, n, mix(ra, rb, t - 0.125), mix(ra, rb, t)))
+        q = n
+    }
+    best
+}
+
+const MEAT: u32 = 13115961 // c82239
+const FAT: u32 = 16173443 // f6c983
+const BLUE: u32 = 5000861 // 4c4e9d
+const ARTERY_RED: u32 = 14299200 // da3040
+const HOLE: u32 = 2752522 // 2a000a
+
+/// The muscle on its own, before anything is stuck to it.
+fn meat(p: P3) -> f32 {
+    let c = Clay { p: p, d: 99.0, paint: false, r: 0.0, g: 0.0, b: 0.0, mat: 0.0, gloss: 0.0 }
+    c.add(egg(p, at(-0.42, -0.36, 0.0), at(0.57, 0.56, 0.52)), 0.0, 0, 0.0, 0.0)
+    c.add(egg(p, at(0.45, -0.38, 0.0), at(0.54, 0.54, 0.50)), 0.20, 0, 0.0, 0.0)
+    c.add(egg(p, at(0.02, 0.05, 0.05), at(0.92, 0.70, 0.62)), 0.22, 0, 0.0, 0.0)
+    c.add(egg(p, at(-0.04, 0.46, 0.04), at(0.60, 0.62, 0.48)), 0.30, 0, 0.0, 0.0)
+    c.d
+}
+/// Depth of the front of the muscle at `(x, y)`.
+fn face_z(x: f32, y: f32) -> f32 {
+    let z: f32 = 1.2
+    for _ in 0..40 { z -= meat(at(x, y, z)) * 0.8 }
+    z
+}
+/// Coronary vessels: seven points each across the front.
+const VESSELS: [f32; 42] = [
+    0.06, -0.78, 0.10, -0.55, 0.02, -0.34, 0.06, -0.08, -0.02, 0.62, -0.10, 0.82, -0.12, 0.98,
+    0.62, -0.72, 0.78, -0.45, 0.70, -0.12, 0.80, 0.12, 0.66, 0.36, 0.60, 0.56, 0.40, 0.76,
+    -0.74, -0.66, -0.80, -0.34, -0.72, -0.02, -0.80, 0.22, -0.64, 0.46, -0.52, 0.66, -0.34, 0.80,
+]
+
+/// The heart. `z` holds the depth of every vessel point.
+fn gary(mut c: Clay, z: [f32]) {
+    let p = c.p
+    c.add(meat(p), 0.0, MEAT, FLESH, 0.72)
+    // plumbing
+    if p.y < -0.45 {
+        c.add(pipe(p, at(-0.12, -0.62, -0.08), at(-0.22, -1.42, -0.02), at(0.42, -1.74, 0.05), at(0.66, -1.16, 0.10), 0.185, 0.165), 0.10, ARTERY_RED, FLESH, 0.75)
+        c.add(rod(p, at(0.66, -1.16, 0.10), at(0.72, -0.94, 0.16), 0.165, 0.16), 0.02, ARTERY_RED, FLESH, 0.75)
+        c.add(rod(p, at(0.04, -1.42, 0.0), at(0.02, -1.66, 0.02), 0.075, 0.065), 0.05, ARTERY_RED, FLESH, 0.75)
+        c.add(rod(p, at(0.24, -1.45, 0.02), at(0.28, -1.72, 0.03), 0.07, 0.06), 0.05, ARTERY_RED, FLESH, 0.75)
+        c.add(pipe(p, at(0.34, -0.66, 0.16), at(0.24, -1.10, 0.30), at(-0.18, -1.20, 0.26), at(-0.48, -1.14, 0.12), 0.155, 0.13), 0.05, BLUE, FLESH, 0.75)
+        c.add(rod(p, at(-0.54, -0.58, 0.0), at(-0.68, -1.42, -0.04), 0.15, 0.12), 0.09, BLUE, FLESH, 0.75)
+        // rims, then holes
+        c.add(rod(p, at(-0.678, -1.40, -0.04), at(-0.682, -1.44, -0.04), 0.145, 0.145), 0.03, 7105219, FLESH, 0.7)
+        c.add(rod(p, at(0.715, -0.955, 0.155), at(0.722, -0.925, 0.163), 0.19, 0.19), 0.03, 15754084, FLESH, 0.7)
+        c.add(rod(p, at(-0.45, -1.145, 0.13), at(-0.49, -1.135, 0.12), 0.155, 0.155), 0.03, 7105219, FLESH, 0.7)
+        c.cut(rod(p, at(-0.67, -1.30, -0.04), at(-0.70, -1.70, -0.04), 0.085, 0.10), 0.02, HOLE)
+        c.cut(rod(p, at(0.70, -1.02, 0.14), at(0.78, -0.72, 0.24), 0.11, 0.13), 0.02, HOLE)
+        c.cut(rod(p, at(-0.36, -1.16, 0.14), at(-0.70, -1.09, 0.06), 0.09, 0.10), 0.02, HOLE)
+        c.cut(rod(p, at(0.02, -1.62, 0.02), at(0.01, -1.90, 0.02), 0.04, 0.05), 0.01, HOLE)
+        c.cut(rod(p, at(0.275, -1.68, 0.03), at(0.30, -1.95, 0.03), 0.035, 0.05), 0.01, HOLE)
+    }
+    if c.d > 0.35 { return }
+    // fat, because he is mostly cheese
+    if p.y < -0.3 {
+        for i in 0..11 {
+            let t = i.to_f32() * 0.1
+            let x = -0.80 + 1.60 * t
+            let s = (i * 7 % 5).to_f32() * 0.25
+            let y = -0.66 - 0.10 * (t * 9.4).sin().abs() + 0.09 * s
+            c.add(egg(p, at(x, y, 0.27 + 0.14 * (t * 3.14159).sin()), at(0.13 + 0.03 * s, 0.10 + 0.07 * s, 0.13)), 0.07, FAT, FLESH, 0.62)
+        }
+        c.add(egg(p, at(-0.10, -0.50, 0.46), at(0.07, 0.17, 0.07)), 0.06, FAT, FLESH, 0.62)
+    }
+    // vessels
+    for v in 0..3 {
+        for i in 0..6 {
+            let a = v * 7 + i
+            let r = 0.043 - 0.0035 * i.to_f32()
+            c.add(rod(p, at(VESSELS[a * 2], VESSELS[a * 2 + 1], z[a]), at(VESSELS[a * 2 + 2], VESSELS[a * 2 + 3], z[a + 1]), r, r - 0.0035), 0.035, 8396628, FLESH, 0.8)
+        }
+    }
+    // eye sockets: a puffy rim, then a dish for the eye to sit in
+    c.add(egg(p, at(-0.33, -0.19, 0.44), at(0.335, 0.325, 0.22)), 0.10, 11016249, FLESH, 0.7)
+    c.add(egg(p, at(0.31, -0.21, 0.44), at(0.285, 0.28, 0.20)), 0.10, 11016249, FLESH, 0.7)
+    c.cut(ball(p, at(-0.33, -0.20, 0.55), 0.262), 0.03, 6031388)
+    c.cut(ball(p, at(0.31, -0.22, 0.55), 0.212), 0.03, 6031388)
+    // cheeks
+    c.add(egg(p, at(-0.44, 0.24, 0.50), at(0.16, 0.12, 0.10)), 0.14, 14698581, FLESH, 0.75)
+    c.add(egg(p, at(0.44, 0.20, 0.48), at(0.15, 0.11, 0.10)), 0.14, 14698581, FLESH, 0.75)
+}
+
+const SKIN: u32 = 7317299 // 6fa733
+const SKIN_DARK: u32 = 4814884 // 497824
+const CLAW: u32 = 15260850
+fn goblin(mut c: Clay) {
+    let p = c.p
+    let q = at(p.x.abs(), p.y, p.z)
+    // coat, shirt, tie
+    c.add(egg(p, at(0.0, 1.62, -0.10), at(0.98, 0.94, 0.56)), 0.0, 7083054, PLAIN, 0.25)
+    c.add(egg(q, at(0.62, 0.98, -0.05), at(0.30, 0.20, 0.30)), 0.12, 7083054, PLAIN, 0.25)
+    c.add(egg(p, at(0.0, 1.30, 0.26), at(0.27, 0.62, 0.25)), 0.02, 16051664, PLAIN, 0.2)
+    c.add(rod(q, at(0.12, 0.84, 0.42), at(0.34, 1.60, 0.42), 0.085, 0.13), 0.02, 9312568, PLAIN, 0.35)
+    c.add(egg(q, at(0.17, 0.86, 0.50), at(0.15, 0.11, 0.07)), 0.03, 16762684, PLAIN, 0.55)
+    c.add(ball(p, at(0.0, 0.86, 0.54), 0.065), 0.02, 14720512, PLAIN, 0.55)
+    // head
+    let h = Clay { p: p, d: 99.0, paint: c.paint, r: 0.0, g: 0.0, b: 0.0, mat: 0.0, gloss: 0.0 }
+    h.add(egg(p, at(0.0, -0.10, 0.0), at(0.68, 0.70, 0.58)), 0.0, SKIN, FLESH, 0.5)
+    h.add(egg(q, at(0.36, 0.24, 0.24), at(0.31, 0.26, 0.28)), 0.16, SKIN, FLESH, 0.5)
+    h.add(egg(p, at(0.0, 0.56, 0.20), at(0.36, 0.22, 0.26)), 0.20, SKIN, FLESH, 0.5)
+    // ears
+    let e = at(q.x, q.y, q.z * 2.2)
+    h.add(rod(e, at(0.56, -0.08, -0.05), at(1.02, -0.32, -0.15), 0.20, 0.25), 0.10, SKIN, FLESH, 0.5)
+    h.add(rod(e, at(1.02, -0.32, -0.15), at(1.62, -0.60, -0.30), 0.25, 0.03), 0.06, SKIN, FLESH, 0.5)
+    h.cut(rod(at(q.x, q.y, q.z * 1.2), at(0.74, -0.16, 0.17), at(1.36, -0.46, 0.04), 0.11, 0.05), 0.07, 12939862)
+    // brow
+    h.add(rod(q, at(0.02, -0.30, 0.56), at(0.44, -0.46, 0.44), 0.09, 0.10), 0.09, SKIN_DARK, FLESH, 0.45)
+    h.cut(ball(p, at(-0.27, -0.24, 0.50), 0.205), 0.03, 2636816)
+    h.cut(ball(p, at(0.25, -0.23, 0.50), 0.170), 0.03, 2636816)
+    // nose
+    h.add(rod(p, at(0.0, -0.22, 0.54), at(0.01, 0.06, 0.86), 0.085, 0.15), 0.08, 8762446, FLESH, 0.62)
+    h.add(ball(p, at(0.02, 0.13, 0.90), 0.165), 0.06, 9748046, FLESH, 0.66)
+    h.add(ball(q, at(0.13, 0.17, 0.80), 0.085), 0.05, 8762446, FLESH, 0.6)
+    h.cut(ball(q, at(0.085, 0.27, 0.88), 0.05), 0.03, 1580552)
+    // warts
+    h.add(ball(p, at(0.10, 0.02, 1.02), 0.04), 0.02, 10863954, FLESH, 0.7)
+    h.add(ball(p, at(-0.52, 0.16, 0.44), 0.055), 0.03, 10863954, FLESH, 0.7)
+    h.add(ball(p, at(0.46, 0.38, 0.42), 0.045), 0.03, 10863954, FLESH, 0.7)
+    // earring
+    let (ex, ey, ez) = (p.x - 1.30, p.y + 0.18, p.z + 0.08)
+    let ring = (ex * ex + ey * ey).sqrt() - 0.085
+    h.add((ring * ring + ez * ez).sqrt() - 0.022, 0.0, 16763196, METAL, 0.9)
+    if h.d < c.d {
+        let k = h
+        k.d = h.d
+        c = k
+    }
+    // hands on the edge of the pool
+    c.add(egg(q, at(0.98, 1.00, 0.42), at(0.20, 0.13, 0.16)), 0.05, SKIN, FLESH, 0.5)
+    for i in 0..4 {
+        let x = 0.83 + i.to_f32() * 0.10
+        c.add(rod(q, at(x, 0.97, 0.52), at(x - 0.01, 1.10, 0.66), 0.056, 0.05), 0.03, SKIN, FLESH, 0.5)
+        c.add(rod(q, at(x - 0.01, 1.12, 0.69), at(x - 0.01, 1.22, 0.71), 0.034, 0.008), 0.01, CLAW, PLAIN, 0.7)
+    }
+    // hat, slightly drunk
+    let t = at(p.x * 0.995 + (p.y + 0.7) * 0.10, p.y * 0.995 - p.x * 0.10, p.z)
+    c.add(drum(t, at(0.0, -0.66, 0.0), 0.80, 0.045, 0.04), 0.0, 1773595, PLAIN, 0.55)
+    let flare = (t.y + 0.70) * 0.08
+    c.add(drum(t, at(0.0, -1.06, 0.0), 0.44 - flare, 0.42, 0.05) * 0.95, 0.04, 1773595, PLAIN, 0.55)
+    c.add(drum(t, at(0.0, -0.80, 0.0), 0.462, 0.10, 0.03), 0.0, 13242413, PLAIN, 0.6)
+}
+
+fn glove(mut c: Clay) {
+    let p = c.p
+    c.add(egg(p, at(0.0, 0.12, 0.0), at(0.135, 0.14, 0.085)), 0.0, 16513003, PLAIN, 0.35)
+    for i in 0..3 {
+        let k = i.to_f32() - 1.0
+        c.add(rod(p, at(k * 0.075, 0.20, 0.01), at(k * 0.135, 0.355 - k.abs() * 0.03, 0.03), 0.058, 0.054), 0.025, 16513003, PLAIN, 0.35)
+    }
+    c.add(rod(p, at(0.10, 0.10, 0.03), at(0.215, 0.19, 0.06), 0.055, 0.05), 0.03, 16513003, PLAIN, 0.35)
+    c.add(drum(p, at(0.0, 0.0, 0.0), 0.115, 0.04, 0.035), 0.02, 15261385, PLAIN, 0.35)
+    for i in 0..3 {
+        let k = (i.to_f32() - 1.0) * 0.05
+        c.cut(rod(p, at(k, 0.08, 0.095), at(k * 1.1, 0.15, 0.095), 0.009, 0.009), 0.012, 9077120)
+    }
+}
+/// Lies along +x with its mouth at the origin.
+fn leech(mut c: Clay) {
+    let p = c.p
+    let x = p.x
+    let s = sat(x)
+    let r = 0.05 + 0.155 * (s * 3.0).sin().max(0.0).sqrt() * (0.55 + 0.45 * s) + 0.008 * (x * 58.0).sin()
+    let d = if x < 0.0 { len(x, p.y, p.z) - 0.055 } else if x > 1.0 { len(x - 1.0, p.y, p.z) - r } else { (p.y * p.y + p.z * p.z).sqrt() - r }
+    let stripe = if p.y.abs() < 0.035 { 11817334 } else { 5716061 }
+    c.add(d * 0.75, 0.0, stripe, FLESH, 0.95)
+    c.add(ball(p, at(-0.01, 0.0, 0.0), 0.075), 0.04, 10043471, FLESH, 0.9)
+    c.add(ball(at(x, p.y.abs(), p.z), at(0.80, 0.085, 0.150), 0.062), 0.0, 16777215, PLAIN, 0.95)
+    c.add(ball(at(x, p.y.abs(), p.z), at(0.795, 0.085, 0.187), 0.034), 0.0, 1051661, PLAIN, 0.95)
+}
+fn clot(mut c: Clay) {
+    let p = c.p
+    c.add(ball(p, at(0.0, 0.05, 0.0), 0.62), 0.0, 16757538, FLESH, 0.98)
+    c.add(ball(p, at(-0.42, -0.26, 0.10), 0.36), 0.10, 16757538, FLESH, 0.98)
+    c.add(ball(p, at(0.30, -0.42, 0.0), 0.40), 0.10, 16762684, FLESH, 0.98)
+    c.add(ball(p, at(0.52, 0.18, 0.08), 0.34), 0.10, 16757538, FLESH, 0.98)
+    c.add(ball(p, at(-0.36, 0.40, 0.12), 0.34), 0.10, 16755482, FLESH, 0.98)
+    c.add(ball(p, at(-0.20, -0.04, 0.60), 0.155), 0.0, 16777215, PLAIN, 0.95)
+    c.add(ball(p, at(0.20, -0.04, 0.60), 0.155), 0.0, 16777215, PLAIN, 0.95)
+    c.add(ball(p, at(-0.18, -0.03, 0.69), 0.082), 0.0, 1051661, PLAIN, 0.95)
+    c.add(ball(p, at(0.18, -0.03, 0.69), 0.082), 0.0, 1051661, PLAIN, 0.95)
+    c.cut(pipe(p, at(-0.20, 0.22, 0.66), at(-0.10, 0.34, 0.68), at(0.10, 0.34, 0.68), at(0.20, 0.22, 0.66), 0.035, 0.035), 0.02, 8011776)
+}
+fn duck(mut c: Clay) {
+    let p = c.p
+    let q = at(p.x, p.y, p.z.abs())
+    c.add(egg(p, at(-0.05, 0.20, 0.0), at(0.62, 0.40, 0.44)), 0.0, 16762900, PLAIN, 0.8)
+    c.add(rod(p, at(-0.50, 0.05, 0.0), at(-0.74, -0.16, 0.0), 0.18, 0.05), 0.12, 16762900, PLAIN, 0.8)
+    c.add(ball(p, at(0.32, -0.34, 0.0), 0.335), 0.10, 16763416, PLAIN, 0.8)
+    c.add(egg(q, at(-0.08, 0.14, 0.38), at(0.30, 0.18, 0.12)), 0.05, 16759325, PLAIN, 0.8)
+    c.add(egg(p, at(0.68, -0.28, 0.0), at(0.19, 0.075, 0.17)), 0.04, 16740122, PLAIN, 0.75)
+    c.add(ball(q, at(0.45, -0.42, 0.245), 0.085), 0.0, 16777215, PLAIN, 0.9)
+    c.add(ball(q, at(0.485, -0.42, 0.295), 0.05), 0.0, 1051661, PLAIN, 0.95)
+}
+fn bone(mut c: Clay) {
+    let p = at(c.p.x.abs(), c.p.y.abs(), c.p.z)
+    c.add(rod(p, at(0.0, 0.0, 0.0), at(0.60, 0.0, 0.0), 0.115, 0.14), 0.0, 15656138, PLAIN, 0.45)
+    c.add(ball(p, at(0.70, 0.155, 0.0), 0.20), 0.08, 15919568, PLAIN, 0.45)
+}
+/// The surgical lamp: a dish with seven bulbs, looking down its own +y.
+fn lamp(mut c: Clay) {
+    let p = c.p
+    c.add(egg(p, at(0.0, -0.10, 0.0), at(1.42, 0.34, 1.42)).max(0.0 - p.y - 0.42), 0.0, 14147801, PLAIN, 0.7)
+    c.cut(drum(p, at(0.0, 0.26, 0.0), 1.22, 0.22, 0.04), 0.03, 10135475)
+    c.add(drum(p, at(0.0, 0.02, 0.0), 1.36, 0.045, 0.04), 0.02, 11453636, METAL, 0.9)
+    c.add(rod(p, at(0.0, -0.36, 0.0), at(0.0, -2.60, 0.0), 0.10, 0.10), 0.05, 11453636, METAL, 0.85)
+    for i in 0..7 {
+        let a = i.to_f32() * 1.0471976
+        let r: f32 = if i == 6 { 0.0 } else { 0.74 }
+        let o = at(a.cos() * r, 0.05, a.sin() * r)
+        c.add(drum(p, o, 0.30, 0.06, 0.03), 0.02, 11453636, METAL, 0.9)
+        c.add(egg(p, at(o.x, 0.09, o.z), at(0.235, 0.07, 0.235)), 0.0, 16774098, GLOW, 1.0)
+    }
+}
+/// A meat hook, hanging from y = -3.
+fn hook(mut c: Clay) {
+    let p = c.p
+    for i in 0..7 {
+        let y = -2.9 + i.to_f32() * 0.42
+        let q = if i % 2 == 0 { at(p.x, p.y - y, p.z) } else { at(p.z, p.y - y, p.x) }
+        let v = (q.y.abs() - 0.12).max(0.0)
+        let r = (q.x * q.x + v * v).sqrt() - 0.10
+        c.add((r * r + q.z * q.z).sqrt() - 0.040, 0.0, 9348271, METAL, 0.8)
+    }
+    c.add(rod(p, at(0.0, -0.08, 0.0), at(0.0, 0.55, 0.0), 0.06, 0.07), 0.03, 11059904, METAL, 0.85)
+    c.add(pipe(p, at(0.0, 0.55, 0.0), at(0.0, 1.25, 0.0), at(-0.72, 1.25, 0.0), at(-0.66, 0.42, 0.0), 0.07, 0.012), 0.03, 11059904, METAL, 0.85)
+}
+fn tooth(mut c: Clay) {
+    let p = c.p
+    let q = at(p.x.abs(), p.y, p.z)
+    c.add(egg(p, at(0.0, -0.20, 0.0), at(0.46, 0.38, 0.36)), 0.0, 16512990, PLAIN, 0.85)
+    c.add(ball(q, at(0.22, -0.40, 0.0), 0.22), 0.10, 16512990, PLAIN, 0.85)
+    c.add(rod(q, at(0.22, 0.0, 0.0), at(0.30, 0.72, 0.0), 0.20, 0.05), 0.10, 14728316, PLAIN, 0.6)
+}
+
+/// Low corner, high corner and finest sensible cell size.
+fn bounds(model: u32) -> (P3, P3, f32) {
+    if model == 0 { return (at(-1.18, -1.92, -0.76), at(1.18, 1.22, 0.92), 0.034) }
+    if model == 1 { return (at(-1.72, -1.62, -0.90), at(1.72, 2.20, 1.14), 0.043) }
+    if model == 2 { return (at(-0.24, -0.08, -0.14), at(0.32, 0.46, 0.18), 0.0125) }
+    if model == 3 { return (at(-0.14, -0.32, -0.32), at(1.32, 0.32, 0.32), 0.026) }
+    if model == 4 { return (at(-0.92, -0.92, -0.74), at(0.98, 0.86, 0.88), 0.045) }
+    if model == 5 { return (at(-0.90, -0.78, -0.58), at(0.98, 0.72, 0.58), 0.045) }
+    if model == 6 { return (at(-1.02, -0.46, -0.30), at(1.02, 0.46, 0.30), 0.05) }
+    if model == 7 { return (at(-1.56, -2.80, -1.56), at(1.56, 0.36, 1.56), 0.055) }
+    if model == 8 { return (at(-0.90, -3.20, -0.30), at(0.28, 1.30, 0.30), 0.036) }
+    (at(-0.62, -0.76, -0.50), at(0.62, 0.92, 0.50), 0.045)
+}
+
+fn feel(model: u32, p: P3, paint: bool, z: [f32]) -> Clay {
+    let c = Clay { p: p, d: 99.0, paint: paint, r: 0.0, g: 0.0, b: 0.0, mat: 0.0, gloss: 0.0 }
+    if model == 0 { gary(mut c, z) } else if model == 1 { goblin(mut c) } else if model == 2 {
+        glove(mut c)
+    } else if model == 3 { leech(mut c) } else if model == 4 { clot(mut c) } else if model == 5 {
+        duck(mut c)
+    } else if model == 6 { bone(mut c) } else if model == 7 { lamp(mut c) } else if model == 8 {
+        hook(mut c)
+    } else { tooth(mut c) }
+    c
+}
+
+/// Mesh `model`. `coarse` of 1 is full detail, 2 is an eighth of the work. Returns (vertices, indices), or
+/// (0, 0) if the buffers are too small.
+pub fn sculpt(model: u32, coarse: f32, mut v: [f32], mut ix: [u32]) -> (u64, u64) {
+    if model >= MODELS { return (0, 0) }
+    let (lo, hi, fine) = bounds(model)
+    let s = fine * coarse.max(0.5).min(6.0)
+    let nx = ((hi.x - lo.x) / s).ceil().to_u64() + 1
+    let ny = ((hi.y - lo.y) / s).ceil().to_u64() + 1
+    let nz = ((hi.z - lo.z) / s).ceil().to_u64() + 1
+    let z: [f32; 21] = [0.0; 21]
+    if model == 0 { for i in 0..21 { z[i] = face_z(VESSELS[i * 2], VESSELS[i * 2 + 1]) + 0.012 } }
+    let f = Vec.filled<f32>(nx * ny * nz, 9.0)
+    // Sample coarse blocks first; only look closely where the skin might be.
+    let bz: u64 = 0
+    while bz < nz {
+        let by: u64 = 0
+        while by < ny {
+            let bx: u64 = 0
+            while bx < nx {
+                let m = feel(model, at(lo.x + (bx.to_f32() + 1.5) * s, lo.y + (by.to_f32() + 1.5) * s, lo.z + (bz.to_f32() + 1.5) * s), false, z)
+                let far = m.d.abs() > s * 6.0
+                for k in bz..std.num.min(bz + 4, nz) {
+                    for j in by..std.num.min(by + 4, ny) {
+                        for i in bx..std.num.min(bx + 4, nx) {
+                            f[(k * ny + j) * nx + i] = if far { m.d } else {
+                                feel(model, at(lo.x + i.to_f32() * s, lo.y + j.to_f32() * s, lo.z + k.to_f32() * s), false, z).d
+                            }
+                        }
+                    }
+                }
+                bx += 4
+            }
+            by += 4
+        }
+        bz += 4
+    }
+    // One vertex per cell the skin passes through, at the average of its edge crossings.
+    let id = Vec.filled<u32>(nx * ny * nz, 0)
+    let n: u64 = 0
+    for k in 0..nz - 1 {
+        for j in 0..ny - 1 {
+            for i in 0..nx - 1 {
+                let b = (k * ny + j) * nx + i
+                let q: [f32; 8] = [f[b], f[b + 1], f[b + nx], f[b + nx + 1], f[b + nx * ny], f[b + nx * ny + 1], f[b + nx * ny + nx], f[b + nx * ny + nx + 1]]
+                let inside: u32 = 0
+                for a in 0..8 { if q[a] < 0.0 { inside += 1 } }
+                if inside == 0 || inside == 8 { continue }
+                let sx: f32 = 0.0
+                let sy: f32 = 0.0
+                let sz: f32 = 0.0
+                let hits: f32 = 0.0
+                for a in 0..8 {
+                    for axis in 0..3 {
+                        let bit: u64 = if axis == 0 { 1 } else if axis == 1 { 2 } else { 4 }
+                        if a & bit != 0 { continue }
+                        let (g, h) = (q[a], q[a + bit])
+                        if (g < 0.0) == (h < 0.0) { continue }
+                        let t = g / (g - h)
+                        sx += (a & 1).to_f32() + (if axis == 0 { t } else { 0.0 })
+                        sy += (a >> 1 & 1).to_f32() + (if axis == 1 { t } else { 0.0 })
+                        sz += (a >> 2 & 1).to_f32() + (if axis == 2 { t } else { 0.0 })
+                        hits += 1.0
+                    }
+                }
+                let p = at(lo.x + (i.to_f32() + sx / hits) * s, lo.y + (j.to_f32() + sy / hits) * s, lo.z + (k.to_f32() + sz / hits) * s)
+                if (n + 1) * VERT > v.len() { return (0, 0) }
+                skin(model, p, s, z, n, mut v)
+                n += 1
+                id[b] = n.to_u32()
+            }
+        }
+    }
+    let one: u64 = 1
+    // Stitch: every grid edge that crosses the skin gets a quad.
+    let m: u64 = 0
+    for k in 1..nz - 1 {
+        for j in 1..ny - 1 {
+            for i in 1..nx - 1 {
+                let b = (k * ny + j) * nx + i
+                let here = f[b] < 0.0
+                for axis in 0..3 {
+                    let (step, u, w) = if axis == 0 { (one, nx, nx * ny) } else if axis == 1 { (nx, nx * ny, one) } else { (nx * ny, one, nx) }
+                    if (f[b + step] < 0.0) == here { continue }
+                    let q: [u32; 4] = [id[b], id[b - u], id[b - u - w], id[b - w]]
+                    if q[0] == 0 || q[1] == 0 || q[2] == 0 || q[3] == 0 { continue }
+                    if m + 6 > ix.len() { return (0, 0) }
+                    let o: [u64; 6] = if here { [0, 1, 2, 0, 2, 3] } else { [0, 2, 1, 0, 3, 2] }
+                    for e in 0..6 { ix[m + e] = q[o[e]] - 1 }
+                    m += 6
+                }
+            }
+        }
+    }
+    (n, m)
+}
+
+/// Finish vertex `n` at `p`: settle it on the skin, then work out its normal, paint, shade and thickness.
+fn skin(model: u32, p0: P3, s: f32, z: [f32], n: u64, mut v: [f32]) {
+    let p = p0
+    let e = s * 0.4
+    let gx: f32 = 0.0
+    let gy: f32 = 0.0
+    let gz: f32 = 1.0
+    for _ in 0..2 {
+        gx = feel(model, at(p.x + e, p.y, p.z), false, z).d - feel(model, at(p.x - e, p.y, p.z), false, z).d
+        gy = feel(model, at(p.x, p.y + e, p.z), false, z).d - feel(model, at(p.x, p.y - e, p.z), false, z).d
+        gz = feel(model, at(p.x, p.y, p.z + e), false, z).d - feel(model, at(p.x, p.y, p.z - e), false, z).d
+        let l = len(gx, gy, gz).max(0.000001)
+        gx /= l
+        gy /= l
+        gz /= l
+        let d = feel(model, p, false, z).d.max(0.0 - s * 0.5).min(s * 0.5)
+        p = at(p.x - gx * d * 0.8, p.y - gy * d * 0.8, p.z - gz * d * 0.8)
+    }
+    let c = feel(model, p, true, z)
+    let shade: f32 = 0.0
+    let thick: f32 = 0.0
+    let w: f32 = 1.0
+    let (lo, hi, _) = bounds(model)
+    let size = (hi.x - lo.x) * 0.03
+    for i in 1..5 {
+        let h = size * i.to_f32() * 1.1
+        let out = feel(model, at(p.x + gx * h, p.y + gy * h, p.z + gz * h), false, z).d
+        shade += (h - out).max(0.0) / h * w
+        let deep = feel(model, at(p.x - gx * h * 1.6, p.y - gy * h * 1.6, p.z - gz * h * 1.6), false, z).d
+        thick += sat((0.0 - deep) / (h * 1.6)) * 0.25
+        w *= 0.75
+    }
+    let b = n * VERT
+    let r: [f32; 13] = [p.x, p.y, p.z, gx, gy, gz, c.r, c.g, c.b, sat(1.0 - shade * 0.42), sat(thick), c.mat, c.gloss]
+    for i in 0..13 { v[b + i] = r[i] }
+}
+
+test "every sculpture is a closed, finite lump that fits its box" {
+    let v = Vec.filled<f32>(40000 * VERT, 0.0)
+    let ix = Vec.filled<u32>(240000, 0)
+    for m in 0..MODELS {
+        let (n, k) = sculpt(m, 2.0, mut v, mut ix)
+        assert n > 150
+        assert k % 6 == 0
+        // Euler: a closed quad mesh has about as many quads as vertices
+        assert k / 6 + 60 > n
+        let (lo, hi, _) = bounds(m)
+        for i in 0..n {
+            assert v[i * VERT] >= lo.x - 0.2
+            assert v[i * VERT] <= hi.x + 0.2
+            let l = len(v[i * VERT + 3], v[i * VERT + 4], v[i * VERT + 5])
+            assert l > 0.99
+            assert l < 1.01
+            for q in 6..11 {
+                assert v[i * VERT + q] >= -0.001
+                assert v[i * VERT + q] <= 1.001
+            }
+        }
+        for i in 0..k { assert ix[i].to_u64() < n }
+    }
+    let (a, b) = sculpt(0, 1.0, mut v[0..100], mut ix)
+    assert a == 0
+    assert b == 0
+}

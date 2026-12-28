@@ -12,16 +12,18 @@ const base = (() => {
   }
   return out;
 })();
+const angle = base.map(([x, y]) => Math.atan2(y, x));
 
 export class Gary {
   constructor() {
     this.off = new Float32Array(N); this.vel = new Float32Array(N);
     this.sx = 0; this.vx = 0; this.tilt = 0; this.vt = 0; this.hurt = 0; this.eyeHit = 0; this.mouth = 0; this.talk = 0;
     this.blink = 0; this.nextBlink = 2; this.phase = 0; this.beat = 0; this.look = [0, 0]; this.lookTo = [0, 0]; this.flail = 0;
-    this.bandaid = 0; this.gone = 0; this.hue = null; this.t = 0; this.mood = 'ok'; this.leechWob = new Float32Array(8);
+    this.bandaid = 0; this.gone = 0; this.hue = null; this.t = 0; this.mood = 'ok'; this.dents = []; this.leechWob = new Float32Array(8);
   }
   /** Poke at a point in body units (about -1..1). */
   poke(x, y, power = 1) {
+    this.dents.unshift({ x, y, a: Math.min(1, .55 * power), t: 0 }); if (this.dents.length > 6) this.dents.pop();
     const a = Math.atan2(y, x);
     for (let i = 0; i < N; i++) {
       const [bx, by] = base[i]; let d = Math.atan2(by, bx) - a; d = Math.atan2(Math.sin(d), Math.cos(d));
@@ -34,7 +36,7 @@ export class Gary {
   inEye(x, y) { return Math.hypot(x + .33, y + .2) < .28 || Math.hypot(x - .3, y + .22) < .23; }
   hit(x, y) { return Math.hypot(x, y - .02) < 1.12; }
   step(dt, bpm) {
-    this.t += dt; this.phase += dt * bpm / 60;
+    this.t += dt; this.phase += dt * bpm / 60; for (const d of this.dents) d.t += dt; this.dents = this.dents.filter(d => d.t < 1.2);
     const p = this.phase % 1;
     this.beat = Math.exp(-((p - .08) ** 2) / .003) + .55 * Math.exp(-((p - .28) ** 2) / .004);
     const n = Math.max(1, Math.ceil(dt / .008)), h = dt / n;
@@ -53,6 +55,8 @@ export class Gary {
     const k = 1 - Math.exp(-dt * 12); this.look[0] = lerp(this.look[0], this.lookTo[0], k); this.look[1] = lerp(this.look[1], this.lookTo[1], k);
     this.mouth = lerp(this.mouth, Math.max(this.talk, this.hurt * .75, this.mood === 'fever' ? .8 : 0), 1 - Math.exp(-dt * 22));
   }
+  /** Spring offset in the direction `a`. */
+  offAt(a) { let i = 0, best = 9; for (let k = 0; k < N; k += 1) { const d = Math.abs(((angle[k] - a) % TAU + TAU * 1.5) % TAU - Math.PI); if (d < best) { best = d; i = k; } } return (this.off[(i + N - 1) % N] + this.off[i] * 2 + this.off[(i + 1) % N]) / 4; }
   /** Outline point i in body units, including spring offset and heartbeat. */
   pt(i) {
     const [x, y] = base[(i + N) % N], m = 1 + this.off[(i + N) % N] + this.beat * .035;
