@@ -274,8 +274,8 @@
   "voice": "ryan",
   "language": "en",
   "prompt": "Golden clot! Grab it before it dries!",
-  "direction": "Raspy, gravelly little goblin salesman. Gleeful, sleazy, mischievous cartoon villain energy, cackling, fast and greedy, chewing on every word. Urgent, excited.",
-  "seed": 7
+  "direction": "Raspy, gravelly little goblin salesman. Gleeful, sleazy, mischievous cartoon villain energy, talking fast. No laughing. Urgent, excited.",
+  "seed": 5, "take": "g_clot_v3"
  },
  {
   "id": "g_clotget",
