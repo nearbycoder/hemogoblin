@@ -2,6 +2,7 @@
 /// freestanding `wasm32-unknown-unknown` module. No capabilities, no host imports, no `unsafe`.
 Package {
     name: "hemogoblin"
+    toolchain: "0.0.28"
     src: "."
     entry: "hg.version"
     deps: []

@@ -1,6 +1,6 @@
 #!/bin/sh
 # Compile the Blood core to web/wasm/hemogoblin.wasm.
-# Needs `blood` 0.0.25, Clang 16+ and wasm-ld (set BLOOD_CC and BLOOD_WASM_LD if they are not on PATH).
+# Needs `blood` 0.0.28, Clang 16+ and wasm-ld (set BLOOD_CC and BLOOD_WASM_LD if they are not on PATH).
 set -eu
 cd "$(dirname "$0")/../core"
 mkdir -p ../web/wasm

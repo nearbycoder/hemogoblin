@@ -53,7 +53,7 @@ Open <http://localhost:8000/play/>.
 
 ## Change it
 
-You need [Blood 0.0.25](https://github.com/anomalyco/blood/releases/tag/v0.0.25), Clang 16 or newer, `wasm-ld`, and Node 22 or newer for the tools. Blood is pre-release, so other versions may not compile this code.
+You need [Blood 0.0.28](https://github.com/anomalyco/blood/releases/tag/v0.0.28), Clang 16 or newer, `wasm-ld`, and Node 22 or newer for the tools. Blood is pre-release, so other versions may not compile this code.
 
 ```sh
 (cd core && blood test)            # rules and physics
